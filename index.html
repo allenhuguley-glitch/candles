@@ -79,8 +79,8 @@ canvas.ind{display:none;margin-top:8px}
 .seg{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--text);
   border-radius:12px;font-size:15px}
 .seg.on{background:var(--accent);border-color:var(--accent);color:#fff}
-#sigKinds .seg{background:transparent;color:var(--dim);min-height:36px;font-size:14px;padding:0 6px}
-#sigKinds .seg.on{background:transparent;border-color:var(--accent);color:var(--accent)}
+#coinFilter .seg,#sigKinds .seg{background:transparent;color:var(--dim);min-height:36px;font-size:14px;padding:0 6px}
+#coinFilter .seg.on,#sigKinds .seg.on{background:transparent;border-color:var(--accent);color:var(--accent)}
 .seg2{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
 .seg2 button{flex:1;min-height:44px;background:var(--card2);border:0;color:var(--dim);font-size:15px;font-weight:600}
 .seg2 button.on{background:var(--accent);color:#fff}
@@ -185,6 +185,7 @@ nav button.on{color:var(--accent)}
       <button class="seg" id="f-sig">Signals only</button>
       <button class="seg" id="f-clear" style="flex:.6">Clear</button>
     </div>
+    <div class="row" id="coinFilter" style="display:none"></div>
     <div class="row" id="sigKinds" style="display:none">
       <button class="seg on" data-k="ma">MA</button><button class="seg on" data-k="pressure">Pressure</button><button class="seg on" data-k="spread">Spread</button><button class="seg on" data-k="volume">Volume</button><button class="seg on" data-k="move">Move</button>
     </div>
@@ -303,8 +304,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.0.3", APP_DATE = "2026-11-27";
-const APP_NOTES = ["2.0.3: Heavy volume now scales to each coin: needs 6+ trades, volume >= 10x the coin's median trade, and a floored baseline",
+const APP_VERSION = "2.0.4", APP_DATE = "2026-11-27";
+const APP_NOTES = ["2.0.4: Signals tab: per-coin filter chips (shown when watching 2+ coins)",
+                   "2.0.3: Heavy volume now scales to each coin: needs 6+ trades, volume >= 10x the coin's median trade, and a floored baseline",
                    "2.0.2: Signal filter chips: transparent with border only",
                    "2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
                    "2.0.0: Ticker market board (volume, buy/sell pressure, sell-off), bigger ticker rows, version number",
@@ -554,7 +556,7 @@ function sparkline(prices) {
    Log ticker (merges same-time/price/side fills into one row, like the desktop version)
    =================================================================== */
 const logLines = []; const pending = {};
-let sigOnly = false;
+let sigOnly = false, coinSel = null, coinSig = "";
 const sigKinds = new Set(["ma", "pressure", "spread", "volume", "move"]);
 function flushPending(prod) {
   const p = pending[prod]; if (!p) return;
@@ -598,9 +600,19 @@ function renderBoard() {
       <div class="brow"><span class="k">Last 60s</span><span class="badge ${trend[1]}">${trend[0]}</span><span class="dim">${b.selloff ? "price falling with sellers in control" : b.surge ? "price rising with buyers in control" : ""}</span></div></div>`;
   }).join("");
 }
+function renderCoinFilter() {
+  if (coinSel && !cfg.products.includes(coinSel)) coinSel = null;
+  const el = $("#coinFilter"), multi = cfg.products.length > 1, sig = multi ? cfg.products.join("|") + "#" + coinSel : "";
+  el.style.display = multi ? "flex" : "none";
+  if (sig === coinSig) return;
+  coinSig = sig;
+  el.innerHTML = multi ? [`<button class="seg${coinSel ? "" : " on"}" data-c="">All coins</button>`,
+    ...cfg.products.map(c => `<button class="seg${coinSel === c ? " on" : ""}" data-c="${esc(c)}">${dispHtml(c)}</button>`)].join("") : "";
+}
 function renderLog() {
+  renderCoinFilter();
   const shown = l => sigOnly ? l.signals.filter(x => sigKinds.has(x.k)) : l.signals;
-  const rows = logLines.filter(l => !sigOnly || shown(l).length).slice(0, 80).map(l => {
+  const rows = logLines.filter(l => (!coinSel || l.prod === coinSel) && (!sigOnly || shown(l).length)).slice(0, 80).map(l => {
     const sigs = shown(l), showPr = !sigOnly || sigs.some(x => x.k === "pressure");
     const lat = l.lat == null ? "" : l.lat < 0 ? "lat ≤0ms" : `lat ${Math.round(l.lat)}ms`;
     const sz = l.size >= 1 ? nf(l.size, 2) : l.size.toFixed(6).replace(/0+$/, "");
@@ -609,7 +621,7 @@ function renderLog() {
       <span class="dim">${esc(l.side)} ${sz}${l.n > 1 ? " ×" + l.n : ""}</span></div>
       <div class="l2 mono">${sigs.map(s => `<span class="sig ${s.c}">${esc(s.t)}</span>`).join("")}${showPr ? pressureHtml(l.pressure) : ""}${l.ma ? `<span>MA ${nf(l.ma, l.dec)}</span>` : ""}<span>${lat}</span></div></div>`;
   });
-  $("#log").innerHTML = rows.join("") || `<div class="empty">${sigOnly ? "No signals yet." : "Waiting for trades…"}</div>`;
+  $("#log").innerHTML = rows.join("") || `<div class="empty">${coinSel ? "Nothing for " + esc(coinSel) + " yet." : sigOnly ? "No signals yet." : "Waiting for trades…"}</div>`;
 }
 
 /* ===================================================================
@@ -1129,6 +1141,7 @@ $("#ver").textContent = "v" + APP_VERSION;
 $("#ver").title = "Version " + APP_VERSION + " · " + APP_DATE;
 $("#s-ver").innerHTML = `<b>Version ${APP_VERSION}</b> (${APP_DATE})<br>` + APP_NOTES.map(esc).join("<br>");
 $$("#sigKinds button").forEach(b => b.onclick = () => { const k = b.dataset.k; sigKinds.has(k) ? sigKinds.delete(k) : sigKinds.add(k); b.classList.toggle("on", sigKinds.has(k)); renderLog(); });
+$("#coinFilter").onclick = e => { const b = e.target.closest("button"); if (!b) return; coinSel = b.dataset.c || null; renderLog(); };
 $("#f-clear").onclick = () => { logLines.length = 0; renderLog(); };
 
 let orderType = "market";
