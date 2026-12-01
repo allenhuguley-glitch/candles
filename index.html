@@ -99,7 +99,15 @@ canvas.ind{display:none;margin-top:8px}
 .line{border-left:4px solid transparent;padding:10px 6px 10px 10px} .line.lb{border-left-color:var(--up)} .line.ls{border-left-color:var(--dn)}
 .l1{font-size:16px} .l1 .pr{font-size:17px} .l2{font-size:13px;gap:8px}
 .ver{font-size:11px;font-weight:600;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 5px;vertical-align:middle}
-#board{display:grid;gap:10px;margin:2px 0 12px}
+#board,#meters{display:grid;gap:10px;margin:2px 0 12px}
+.mcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
+.mcard.st-up{border-left-color:var(--up)} .mcard.st-dn{border-left-color:var(--dn)}
+.mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:8px}
+.mrow .mtr{width:100%;max-width:96px;height:auto}
+.mrow .mn{font-size:12px;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
+.mrow .mv{font-size:14px;font-weight:700} .mrow .mw{font-size:11px;color:var(--dim)}
+.mcmp{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-size:13px}
+.mcmp .vd{font-weight:700;margin-bottom:2px}
 .bcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
 .bcard.st-sell{border-left-color:var(--dn);background:linear-gradient(0deg,var(--card),var(--dnbg))}
 .bcard.st-buy{border-left-color:var(--up);background:linear-gradient(0deg,var(--card),var(--upbg))}
@@ -179,6 +187,8 @@ nav button.on{color:var(--accent)}
 
   <section id="tab-charts" class="tab active"></section>
 
+  <section id="tab-meters" class="tab"><div id="meters"></div></section>
+
   <section id="tab-log" class="tab">
     <div id="board"></div>
     <div class="row">
@@ -241,6 +251,7 @@ nav button.on{color:var(--accent)}
 <nav>
   <button data-tab="charts" class="on"><span>📈</span>Charts</button>
   <button data-tab="log"><span>🧾</span>Ticker</button>
+  <button data-tab="meters"><span>🧭</span>Meters</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
 
@@ -305,8 +316,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.0.8", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.0.8: Lean meter reads the last 25s of taker flow (min 5 trades) instead of the last 12 trades: steadier on busy coins, fresher on slow ones",
+const APP_VERSION = "2.1.0", APP_DATE = "2026-12-01";
+const APP_NOTES = ["2.1.0: New Meters tab: Fast (10s), Medium (25s) and Slow (90s) lean meters per coin, compared against each other with an agree/reversal verdict",
+                   "2.0.8: Lean meter reads the last 25s of taker flow (min 5 trades) instead of the last 12 trades: steadier on busy coins, fresher on slow ones",
                    "2.0.7: Lean meter and 90s sparkline moved from the top chips to the Ticker market board card",
                    "2.0.6: Charts: newest candle sits at the centre, history to its left (candle count sets how many)",
                    "2.0.5: Top chips: 90s sparkline and a slow half-circle meter (buy/sell pressure blended with the 60s move)",
@@ -498,8 +510,12 @@ function updateState(st, tk, now) {
   st.decimals = Math.max(st.decimals, tk.decimals, tk.price < 1 ? 6 : tk.price < 100 ? 4 : 2);
   st.prices.push(tk.price); if (st.prices.length > cfg.maWindow) st.prices.shift();
   if (tk.side === "buy" || tk.side === "sell") { st.trades.push({side: tk.side, size: tk.size}); if (st.trades.length > cfg.pressureWindow) st.trades.shift(); }
-  (st.hist || (st.hist = [])).push({t: now, p: tk.price}); while (st.hist.length && st.hist[0].t < now - 130) st.hist.shift();
+  (st.hist || (st.hist = [])).push({t: now, p: tk.price}); while (st.hist.length && st.hist[0].t < now - 200) st.hist.shift();
   if (tk.size > 0) st.flow.push({t: now, size: tk.size, side: tk.side});
+  if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) {      // longer tape for the Meters page
+    (st.tape || (st.tape = [])).push({t: now, size: tk.size, side: tk.side});
+    while (st.tape.length && (st.tape[0].t < now - 100 || st.tape.length > 8000)) st.tape.shift();
+  }
   while (st.flow.length && st.flow[0].t < now - (RECENT_S + BASELINE_S)) st.flow.shift();
 }
 function computeSignals(st, tk, now) {
@@ -908,6 +924,7 @@ function paint() {
   if (dirty.log && activeTab === "log") { dirty.log = dirty.board = false; renderBoard(); renderLog(); }
   if (dirty.board && activeTab === "log") { dirty.board = false; renderBoard(); }
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
+  if (activeTab === "meters") renderMeters();
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
 const METER_FLOW_S = 25, METER_MIN_TRADES = 5, METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
@@ -940,6 +957,45 @@ function sparkSvg(st, now) {
   const d = xs.map(([i, p]) => `${(i / (SPARK_N - 1) * 90).toFixed(1)},${(14 - (p - lo) / rng * 12).toFixed(1)}`).join(" ");
   const c = xs[xs.length - 1][1] > xs[0][1] ? "up" : xs[xs.length - 1][1] < xs[0][1] ? "dn" : "dim";
   return `<svg class="spk" viewBox="0 0 90 16" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--${c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+// Meters page: the same lean score at three horizons, compared side by side. Medium is exactly the board-card meter.
+const HORIZONS = [{k: "fast", name: "Fast", flowS: 10, moveS: 20, minN: 3, minSpan: 8, tau: 3},
+                  {k: "mid", name: "Medium", flowS: METER_FLOW_S, moveS: TREND_S},
+                  {k: "slow", name: "Slow", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20}];
+function leanAt(st, now, H) {
+  if (H.k === "mid") return meterScore(st, now);
+  const parts = [], tape = st.tape || [], cut = now - H.flowS;
+  let tot = 0, buys = 0, n = 0;
+  for (let i = tape.length - 1; i >= 0 && tape[i].t >= cut; i--) { n++; tot += tape[i].size; if (tape[i].side === "buy") buys += tape[i].size; }
+  if (n >= H.minN && tot > 0) parts.push((buys / tot - 0.5) * 2);
+  const h = st.hist || [], old = h.find(x => x.t >= now - H.moveS), last = h[h.length - 1];
+  if (old && last && last.t - old.t >= H.minSpan) parts.push(Math.max(-1, Math.min(1, (last.p / old.p - 1) * 100 / (MOVE_PCT * 3 * Math.sqrt(H.moveS / 60)))));
+  if (!parts.length) return null;
+  const raw = parts.reduce((a, x) => a + x, 0) / parts.length, m = (st.lean || (st.lean = {}))[H.k], dt = m ? now - m.t : 0;
+  st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / H.tau)) : raw, t: now};
+  return st.lean[H.k].v;
+}
+const leanWord = v => v == null ? "warming up" : Math.abs(v) < 0.15 ? "balanced" : (v > 0 ? "buy" : "sell") + (Math.abs(v) >= 0.5 ? " strong" : " lean");
+function cmpLine(a, b, an, bn) {
+  if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: warming up…</div>`;
+  const d = a - b;
+  return Math.abs(d) < 0.15 ? `<div class="dim">${an} in line with ${bn}</div>`
+    : `<div class="${d > 0 ? "up" : "dn"}">${an} ${d > 0 ? "above" : "below"} ${bn} · turning ${d > 0 ? "up" : "down"} (${d > 0 ? "+" : ""}${d.toFixed(2)})</div>`;
+}
+function renderMeters() {
+  const now = nowS();
+  $("#meters").innerHTML = cfg.products.map(p => {
+    const st = S[p]; if (!st) return "";
+    const v = HORIZONS.map(H => leanAt(st, now, H)), [f, m, sl] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
+    let verdict, vc = "";
+    if (v.every(x => x != null) && sg(f) && sg(f) === sg(m) && sg(m) === sg(sl)) { verdict = `All three agree: ${sg(f) > 0 ? "buying" : "selling"}`; vc = sg(f) > 0 ? "up" : "dn"; }
+    else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Fast and Slow disagree: possible reversal"; vc = "amber"; }
+    else verdict = v.some(x => x == null) ? "Warming up…" : "Mixed: no clear agreement";
+    const cell = (H, x) => `<div><div class="mn">${H.name} ${H.flowS}s</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${leanWord(x)}</div></div>`;
+    return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
+      <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
+      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Fast", "Medium")}${cmpLine(m, sl, "Medium", "Slow")}</div></div>`;
+  }).join("");
 }
 function renderStrip() {
   $("#strip").innerHTML = cfg.products.map(p => {
