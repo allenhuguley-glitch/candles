@@ -305,8 +305,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.0.7", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.0.7: Lean meter and 90s sparkline moved from the top chips to the Ticker market board card",
+const APP_VERSION = "2.0.8", APP_DATE = "2026-12-01";
+const APP_NOTES = ["2.0.8: Lean meter reads the last 25s of taker flow (min 5 trades) instead of the last 12 trades: steadier on busy coins, fresher on slow ones",
+                   "2.0.7: Lean meter and 90s sparkline moved from the top chips to the Ticker market board card",
                    "2.0.6: Charts: newest candle sits at the centre, history to its left (candle count sets how many)",
                    "2.0.5: Top chips: 90s sparkline and a slow half-circle meter (buy/sell pressure blended with the 60s move)",
                    "2.0.4: Signals tab: per-coin filter chips (shown when watching 2+ coins)",
@@ -498,7 +499,7 @@ function updateState(st, tk, now) {
   st.prices.push(tk.price); if (st.prices.length > cfg.maWindow) st.prices.shift();
   if (tk.side === "buy" || tk.side === "sell") { st.trades.push({side: tk.side, size: tk.size}); if (st.trades.length > cfg.pressureWindow) st.trades.shift(); }
   (st.hist || (st.hist = [])).push({t: now, p: tk.price}); while (st.hist.length && st.hist[0].t < now - 130) st.hist.shift();
-  if (tk.size > 0) st.flow.push({t: now, size: tk.size});
+  if (tk.size > 0) st.flow.push({t: now, size: tk.size, side: tk.side});
   while (st.flow.length && st.flow[0].t < now - (RECENT_S + BASELINE_S)) st.flow.shift();
 }
 function computeSignals(st, tk, now) {
@@ -909,10 +910,12 @@ function paint() {
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
-const METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
+const METER_FLOW_S = 25, METER_MIN_TRADES = 5, METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
 function meterScore(st, now) {
-  const b = boardOf(st, now), parts = [];
-  if (b.ready) parts.push((b.pct - 50) / 50);
+  const b = boardOf(st, now), parts = [], cut = now - METER_FLOW_S;
+  let tot = 0, buys = 0, n = 0;                       // time-based taker flow, so busy and slow coins both read a steady ~25s
+  for (let i = st.flow.length - 1; i >= 0 && st.flow[i].t >= cut; i--) { const f = st.flow[i]; if (f.side !== "buy" && f.side !== "sell") continue; n++; tot += f.size; if (f.side === "buy") buys += f.size; }
+  if (n >= METER_MIN_TRADES && tot > 0) parts.push((buys / tot - 0.5) * 2);
   if (b.chg != null) parts.push(Math.max(-1, Math.min(1, b.chg / (MOVE_PCT * 3))));
   const raw = parts.length ? parts.reduce((a, x) => a + x, 0) / parts.length : null;
   if (raw == null) return null;
