@@ -79,6 +79,8 @@ canvas.ind{display:none;margin-top:8px}
 .seg{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--text);
   border-radius:12px;font-size:15px}
 .seg.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#sigKinds .seg{background:transparent;color:var(--dim);min-height:36px;font-size:14px;padding:0 6px}
+#sigKinds .seg.on{background:transparent;border-color:var(--accent);color:var(--accent)}
 .seg2{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
 .seg2 button{flex:1;min-height:44px;background:var(--card2);border:0;color:var(--dim);font-size:15px;font-weight:600}
 .seg2 button.on{background:var(--accent);color:#fff}
@@ -301,8 +303,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8};
-const APP_VERSION = "2.0.1", APP_DATE = "2026-11-27";
-const APP_NOTES = ["2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
+const APP_VERSION = "2.0.2", APP_DATE = "2026-11-27";
+const APP_NOTES = ["2.0.2: Signal filter chips: transparent with border only",
+                   "2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
                    "2.0.0: Ticker market board (volume, buy/sell pressure, sell-off), bigger ticker rows, version number",
                    "1.9: EMA 9/21, RSI 14 and OBV panels under the chart (one coin)",
                    "1.8: Single-coin chart fills the screen; limit orders; Binance.US feed"];
