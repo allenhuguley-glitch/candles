@@ -306,8 +306,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.0.5", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.0.5: Top chips: 90s sparkline and a slow half-circle meter (buy/sell pressure blended with the 60s move)",
+const APP_VERSION = "2.0.6", APP_DATE = "2026-12-01";
+const APP_NOTES = ["2.0.6: Charts: newest candle sits at the centre, history to its left (candle count sets how many)",
+                   "2.0.5: Top chips: 90s sparkline and a slow half-circle meter (buy/sell pressure blended with the 60s move)",
                    "2.0.4: Signals tab: per-coin filter chips (shown when watching 2+ coins)",
                    "2.0.3: Heavy volume now scales to each coin: needs 6+ trades, volume >= 10x the coin's median trade, and a floored baseline",
                    "2.0.2: Signal filter chips: transparent with border only",
@@ -1021,8 +1022,8 @@ function drawIndicators(cv, bars, nVis, padLIn) {
   ctx.font = "11px ui-monospace, Menlo, monospace"; ctx.textBaseline = "middle";
   if (bars.length < 2) { ctx.fillStyle = dim; ctx.textAlign = "center"; ctx.fillText("indicators need a few candles…", w / 2, h / 2); return; }
   const ind = indicatorsOf(bars), n = Math.min(nVis || bars.length, bars.length), s0 = bars.length - n;
-  const padL = Math.max(padLIn || 0, 44), padR = 8, cw = w - padL - padR, slot = cw / n;
-  const X = i => padL + (i - s0 + 0.5) * slot;
+  const padL = Math.max(padLIn || 0, 44), padR = 8, cw = w - padL - padR;
+  const slot = cw / 2 / (Math.max(cfg.candles, 2) - 0.5), X = i => padL + cw / 2 - (bars.length - 1 - i) * slot;   // same centred layout as the candles
   const vis = a => a.slice(s0);
   const panels = [{k: "ema", wt: 1.15}, {k: "rsi", wt: 1}, {k: "obv", wt: 1}], gap = 6, head = 15;
   const wsum = panels.reduce((t, p) => t + p.wt, 0), avail = h - gap * (panels.length - 1);
@@ -1035,8 +1036,7 @@ function drawIndicators(cv, bars, nVis, padLIn) {
   for (const P of panels) {
     const ph = avail * P.wt / wsum, top = y0 + head, bh = ph - head - 2; y0 += ph + gap;
     ctx.strokeStyle = line; ctx.lineWidth = 1; ctx.strokeRect(padL, top, cw, bh);
-    ctx.save(); ctx.beginPath(); ctx.rect(padL, top, cw, bh); ctx.clip();
-    ctx.textAlign = "left";
+    ctx.textAlign = "left"; ctx.save(); ctx.beginPath(); ctx.rect(padL, top, cw, bh); ctx.clip();
     if (P.k === "ema") {
       const vals = [...vis(ind.c), ...vis(ind.e9), ...vis(ind.e21)]; let hi = Math.max(...vals), lo = Math.min(...vals); if (hi === lo) { hi += 1; lo -= 1; } const pd = (hi - lo) * .1; hi += pd; lo -= pd;
       const Y = v => top + (hi - v) / (hi - lo) * bh;
@@ -1093,9 +1093,10 @@ function drawChart(cv, bars, dec) {
   ctx.strokeStyle = line; ctx.lineWidth = 1;
   for (const p of [hi, (hi + lo) / 2, lo]) { ctx.beginPath(); ctx.moveTo(padL, y(p)); ctx.lineTo(w - padR, y(p)); ctx.stroke(); }
   ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, cw, ch); ctx.clip();
-  const slot = cw / Math.max(bars.length, 1), bw = Math.min(slot * 0.62, 30);
+  // Newest candle sits at the horizontal centre; history runs to its left, the right half is open space.
+  const n = Math.max(cfg.candles, 2), slot = cw / 2 / (n - 0.5), bw = Math.min(slot * 0.62, 30), cx = padL + cw / 2;
   bars.forEach((b, i) => {
-    const x = padL + (i + 0.5) * slot, col = b.c >= b.o ? up : dn;
+    const x = cx - (bars.length - 1 - i) * slot, col = b.c >= b.o ? up : dn;
     ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(x, y(b.h)); ctx.lineTo(x, y(b.l)); ctx.stroke();
     const top = y(Math.max(b.o, b.c)), bot = y(Math.min(b.o, b.c));
@@ -1114,7 +1115,7 @@ function drawChart(cv, bars, dec) {
     placed.push(ly); ctx.fillStyle = col; ctx.fillText(txt, padL - 6, ly);
   }
   ctx.fillStyle = dim; ctx.textAlign = "left"; ctx.fillText(hhmm(bars[0].t), padL, h - 6);
-  ctx.textAlign = "right"; ctx.fillText(hhmm(last.t), w - padR, h - 6);
+  ctx.textAlign = "center"; ctx.fillText(hhmm(last.t), cx, h - 6);
 }
 const hhmm = ms => new Date(ms).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", ...(cfg.interval < 60 ? {second: "2-digit"} : {})});
 
