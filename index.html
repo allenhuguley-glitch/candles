@@ -54,7 +54,9 @@ header h1{font-size:17px;margin:0;font-weight:650;flex:1}
   min-width:44px;min-height:44px;font-size:20px}
 #strip{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
 #strip::-webkit-scrollbar{display:none}
-.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:128px}
+.chip{flex:none;position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:140px}
+.chip .mtr{position:absolute;top:6px;right:8px;width:40px;height:22px}
+.chip .spk{display:block;width:100%;height:16px;margin-top:2px}
 .chip .n{font-size:12px;color:var(--dim)} .chip .p{font-size:16px;font-weight:600}
 .tag{font-size:10px;font-weight:700;letter-spacing:.05em;border-radius:6px;padding:1px 5px;background:var(--amber);color:#2a1d00;vertical-align:middle}
 main{padding:8px 16px 16px}
@@ -304,8 +306,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.0.4", APP_DATE = "2026-11-27";
-const APP_NOTES = ["2.0.4: Signals tab: per-coin filter chips (shown when watching 2+ coins)",
+const APP_VERSION = "2.0.5", APP_DATE = "2026-12-01";
+const APP_NOTES = ["2.0.5: Top chips: 90s sparkline and a slow half-circle meter (buy/sell pressure blended with the 60s move)",
+                   "2.0.4: Signals tab: per-coin filter chips (shown when watching 2+ coins)",
                    "2.0.3: Heavy volume now scales to each coin: needs 6+ trades, volume >= 10x the coin's median trade, and a floored baseline",
                    "2.0.2: Signal filter chips: transparent with border only",
                    "2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
@@ -903,13 +906,44 @@ function paint() {
   if (dirty.board && activeTab === "log") { dirty.board = false; renderBoard(); }
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
 }
+// Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
+const METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
+function meterScore(st, now) {
+  const b = boardOf(st, now), parts = [];
+  if (b.ready) parts.push((b.pct - 50) / 50);
+  if (b.chg != null) parts.push(Math.max(-1, Math.min(1, b.chg / (MOVE_PCT * 3))));
+  const raw = parts.length ? parts.reduce((a, x) => a + x, 0) / parts.length : null;
+  if (raw == null) return null;
+  const m = st.meter, dt = m ? now - m.t : 0;
+  st.meter = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / METER_TAU)) : raw, t: now};
+  return st.meter.v;
+}
+function meterSvg(v) {
+  const pt = (a, r) => [(20 - r * Math.cos(a)).toFixed(1), (20 - r * Math.sin(a)).toFixed(1)];
+  const arc = (a0, a1, c) => { const p = pt(a0, 14), q = pt(a1, 14); return `<path d="M${p} A14 14 0 0 1 ${q}" stroke="var(--${c})" stroke-opacity=".55" stroke-width="3.5" fill="none"/>`; };
+  const P = Math.PI, needle = v == null ? "" : (() => { const e = pt((v + 1) / 2 * P, 12); return `<line x1="20" y1="20" x2="${e[0]}" y2="${e[1]}" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`; })();
+  return `<svg class="mtr" viewBox="0 0 40 22">${arc(0, P / 3, "dn")}${arc(P / 3, 2 * P / 3, "dim")}${arc(2 * P / 3, P, "up")}${needle}<circle cx="20" cy="20" r="2" fill="var(--text)"/></svg>`;
+}
+function sparkSvg(st, now) {
+  const h = st.hist || [], from = now - SPARK_S, step = SPARK_S / SPARK_N, pts = [];
+  for (const x of h) if (x.t >= from) pts[Math.floor((x.t - from) / step)] = x.p;   // last price per bucket
+  const xs = [];
+  let last = null;
+  for (let i = 0; i < SPARK_N; i++) { if (pts[i] != null) last = pts[i]; if (last != null) xs.push([i, last]); }
+  if (xs.length < 3) return `<svg class="spk" viewBox="0 0 90 16"></svg>`;
+  const lo = Math.min(...xs.map(a => a[1])), hi = Math.max(...xs.map(a => a[1])), rng = hi - lo || 1;
+  const d = xs.map(([i, p]) => `${(i / (SPARK_N - 1) * 90).toFixed(1)},${(14 - (p - lo) / rng * 12).toFixed(1)}`).join(" ");
+  const c = xs[xs.length - 1][1] > xs[0][1] ? "up" : xs[xs.length - 1][1] < xs[0][1] ? "dn" : "dim";
+  return `<svg class="spk" viewBox="0 0 90 16" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--${c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
 function renderStrip() {
   $("#strip").innerHTML = cfg.products.map(p => {
     const st = S[p], bars = st.bars, first = bars.length ? bars[Math.max(0, bars.length - cfg.candles)].o : null;
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
-    return `<div class="chip mono"><div class="n">${dispHtml(p)}</div>
+    const now = nowS();
+    return `<div class="chip mono">${meterSvg(meterScore(st, now))}<div class="n">${dispHtml(p)}</div>
       <div class="p ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div>
-      <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div></div>`;
+      <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div>${sparkSvg(st, now)}</div>`;
   }).join("");
 }
 const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
