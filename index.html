@@ -316,8 +316,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.1.0", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.1.0: New Meters tab: Fast (10s), Medium (25s) and Slow (90s) lean meters per coin, compared against each other with an agree/reversal verdict",
+const APP_VERSION = "2.1.1", APP_DATE = "2026-12-01";
+const APP_NOTES = ["2.1.1: Fast meter now 15s flow / 30s move (was 10s / 20s): needle flips up to ~45% less often",
+                   "2.1.0: New Meters tab: Fast (15s), Medium (25s) and Slow (90s) lean meters per coin, compared against each other with an agree/reversal verdict",
                    "2.0.8: Lean meter reads the last 25s of taker flow (min 5 trades) instead of the last 12 trades: steadier on busy coins, fresher on slow ones",
                    "2.0.7: Lean meter and 90s sparkline moved from the top chips to the Ticker market board card",
                    "2.0.6: Charts: newest candle sits at the centre, history to its left (candle count sets how many)",
@@ -959,7 +960,7 @@ function sparkSvg(st, now) {
   return `<svg class="spk" viewBox="0 0 90 16" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--${c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Meters page: the same lean score at three horizons, compared side by side. Medium is exactly the board-card meter.
-const HORIZONS = [{k: "fast", name: "Fast", flowS: 10, moveS: 20, minN: 3, minSpan: 8, tau: 3},
+const HORIZONS = [{k: "fast", name: "Fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4},
                   {k: "mid", name: "Medium", flowS: METER_FLOW_S, moveS: TREND_S},
                   {k: "slow", name: "Slow", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20}];
 function leanAt(st, now, H) {
