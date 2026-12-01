@@ -302,15 +302,16 @@ const KEY     = {settings: "cc.settings.v1", trades: "cc.trades.v1", orders: "cc
 const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}};
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
-                  pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8};
-const APP_VERSION = "2.0.2", APP_DATE = "2026-11-27";
-const APP_NOTES = ["2.0.2: Signal filter chips: transparent with border only",
+                  pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
+const APP_VERSION = "2.0.3", APP_DATE = "2026-11-27";
+const APP_NOTES = ["2.0.3: Heavy volume now scales to each coin: needs 6+ trades, volume >= 10x the coin's median trade, and a floored baseline",
+                   "2.0.2: Signal filter chips: transparent with border only",
                    "2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
                    "2.0.0: Ticker market board (volume, buy/sell pressure, sell-off), bigger ticker rows, version number",
                    "1.9: EMA 9/21, RSI 14 and OBV panels under the chart (one coin)",
                    "1.8: Single-coin chart fills the screen; limit orders; Binance.US feed"];
 const MAX_COINS = 6;
-const BUY_ZONE = 70, SELL_ZONE = 30, RECENT_S = 10, BASELINE_S = 60, MIN_RECENT = 3, COOLDOWN_S = 5, MA_COOLDOWN_S = 20, MA_SD_MULT = 0.5,
+const BUY_ZONE = 70, SELL_ZONE = 30, RECENT_S = 10, BASELINE_S = 60, COOLDOWN_S = 5, MA_COOLDOWN_S = 20, MA_SD_MULT = 0.5,
       SPREAD_SAMPLES = 200, SPREAD_MIN = 30, FLUSH_MS = 50, LOG_KEEP = 300, TRAIL_BUCKET_S = 5, TRAIL_KEEP = 36;
 const SPARK = "▁▂▃▄▅▆▇█";
 const EPS = 1e-9;
@@ -452,22 +453,29 @@ function pressureOf(st) {
   if (total <= 0) { total = st.trades.length; buys = st.trades.filter(t => t.side === "buy").length; }
   return {pct: buys / total * 100, ready};
 }
-function volAccelerating(st, now) {
-  if (now - st.first < RECENT_S + BASELINE_S) return false;
-  const cut = now - RECENT_S, recent = st.flow.filter(f => f.t >= cut);
-  const prior = st.flow.filter(f => f.t < cut).reduce((a, f) => a + f.size, 0);
-  if (recent.length < MIN_RECENT || prior <= 0) return false;
-  return recent.reduce((a, f) => a + f.size, 0) / RECENT_S > cfg.volAccel * (prior / BASELINE_S);
+// Volume stats, scaled to each coin's own typical trade size (median of the baseline window).
+// HEAVY needs: rate ratio >= volAccel, >= volMinTrades trades in the recent window, and recent volume >= volTypical x median trade.
+// The baseline rate is floored at half a typical trade per recent window so a near-empty baseline can't inflate the ratio.
+function volStats(st, now) {
+  if (now - st.first < RECENT_S + BASELINE_S) return null;
+  const cut = now - RECENT_S, recent = st.flow.filter(f => f.t >= cut), old = st.flow.filter(f => f.t < cut);
+  const prior = old.reduce((a, f) => a + f.size, 0);
+  if (prior <= 0) return {ratio: null, recentN: recent.length, heavy: false};
+  const med = median(old.map(f => f.size)), recentVol = recent.reduce((a, f) => a + f.size, 0);
+  const base = Math.max(prior / BASELINE_S, med * 0.5 / RECENT_S);
+  const ratio = recentVol / RECENT_S / base;
+  const heavy = ratio >= cfg.volAccel && recent.length >= cfg.volMinTrades && recentVol >= cfg.volTypical * med;
+  return {ratio, recentN: recent.length, heavy};
 }
+const volAccelerating = (st, now) => !!volStats(st, now)?.heavy;
 const TREND_S = 60, MOVE_PCT = 0.10;
 function boardOf(st, now) {
   const pr = pressureOf(st), pct = pr.pct;
-  let ratio = null, volLevel = "warm", recentN = 0;
-  if (now - st.first >= RECENT_S + BASELINE_S) {
-    const cut = now - RECENT_S, recent = st.flow.filter(f => f.t >= cut), prior = st.flow.filter(f => f.t < cut).reduce((a, f) => a + f.size, 0);
-    recentN = recent.length;
-    ratio = prior > 0 ? (recent.reduce((a, f) => a + f.size, 0) / RECENT_S) / (prior / BASELINE_S) : null;
-    volLevel = ratio == null ? "quiet" : (ratio >= cfg.volAccel && recentN >= MIN_RECENT) ? "heavy" : ratio >= 1.25 ? "above" : ratio < 0.5 ? "quiet" : "normal";
+  let ratio = null, volLevel = "warm";
+  const vs = volStats(st, now);
+  if (vs) {
+    ratio = vs.ratio;
+    volLevel = ratio == null ? "quiet" : vs.heavy ? "heavy" : ratio >= 1.25 ? "above" : ratio < 0.5 ? "quiet" : "normal";
   }
   const h = st.hist || [], old = h.find(x => x.t >= now - TREND_S), last = h[h.length - 1];
   const chg = old && last && last.t - old.t >= 20 ? (last.p / old.p - 1) * 100 : null;
