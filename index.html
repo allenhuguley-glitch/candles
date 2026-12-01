@@ -183,6 +183,9 @@ nav button.on{color:var(--accent)}
       <button class="seg" id="f-sig">Signals only</button>
       <button class="seg" id="f-clear" style="flex:.6">Clear</button>
     </div>
+    <div class="row" id="sigKinds" style="display:none">
+      <button class="seg on" data-k="ma">MA</button><button class="seg on" data-k="pressure">Pressure</button><button class="seg on" data-k="spread">Spread</button><button class="seg on" data-k="volume">Volume</button><button class="seg on" data-k="move">Move</button>
+    </div>
     <div id="log"></div>
   </section>
 
@@ -298,12 +301,13 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8};
-const APP_VERSION = "2.0.0", APP_DATE = "2026-11-27";
-const APP_NOTES = ["2.0.0: Ticker market board (volume, buy/sell pressure, sell-off), bigger ticker rows, version number",
+const APP_VERSION = "2.0.1", APP_DATE = "2026-11-27";
+const APP_NOTES = ["2.0.1: Signals tab: MA cross dead-band scales with volatility + 20s cooldown, pressure pill only on pressure signals, filter chips by signal type",
+                   "2.0.0: Ticker market board (volume, buy/sell pressure, sell-off), bigger ticker rows, version number",
                    "1.9: EMA 9/21, RSI 14 and OBV panels under the chart (one coin)",
                    "1.8: Single-coin chart fills the screen; limit orders; Binance.US feed"];
 const MAX_COINS = 6;
-const BUY_ZONE = 70, SELL_ZONE = 30, RECENT_S = 10, BASELINE_S = 60, MIN_RECENT = 3, COOLDOWN_S = 5,
+const BUY_ZONE = 70, SELL_ZONE = 30, RECENT_S = 10, BASELINE_S = 60, MIN_RECENT = 3, COOLDOWN_S = 5, MA_COOLDOWN_S = 20, MA_SD_MULT = 0.5,
       SPREAD_SAMPLES = 200, SPREAD_MIN = 30, FLUSH_MS = 50, LOG_KEEP = 300, TRAIL_BUCKET_S = 5, TRAIL_KEEP = 36;
 const SPARK = "▁▂▃▄▅▆▇█";
 const EPS = 1e-9;
@@ -436,7 +440,7 @@ async function getQuote(prod) {            // fresh best bid/ask for paper fills
 /* ===================================================================
    Signals (port of coinbase_live.py)
    =================================================================== */
-function cooled(st, key, now) { if (now - (st.fired[key] ?? -1e9) < COOLDOWN_S) return false; st.fired[key] = now; return true; }
+function cooled(st, key, now, secs = COOLDOWN_S) { if (now - (st.fired[key] ?? -1e9) < secs) return false; st.fired[key] = now; return true; }
 function pressureOf(st) {
   const ready = st.trades.length >= cfg.pressureWindow;
   if (!st.trades.length) return {pct: 50, ready: false};
@@ -484,33 +488,34 @@ function computeSignals(st, tk, now) {
   const sig = []; let ma = null;
   if (st.prices.length >= cfg.maWindow) {
     ma = st.prices.reduce((a, b) => a + b, 0) / st.prices.length;
-    const gap = ma * cfg.maGapBps / 10000;
+    const sd = Math.sqrt(st.prices.reduce((a, b) => a + (b - ma) * (b - ma), 0) / st.prices.length);
+    const gap = Math.max(ma * cfg.maGapBps / 10000, MA_SD_MULT * sd);   // dead-band scales with the coin's recent noise
     const side = tk.price > ma + gap ? 1 : tk.price < ma - gap ? -1 : st.maSide;
     if (st.maSide && side !== st.maSide) {
-      if (side > 0 && cooled(st, "ma_up", now)) sig.push({t: "▲ MA CROSS UP", c: "g"});
-      else if (side < 0 && cooled(st, "ma_dn", now)) sig.push({t: "▼ MA CROSS DN", c: "r"});
+      if (side > 0 && cooled(st, "ma", now, MA_COOLDOWN_S)) sig.push({t: "▲ MA CROSS UP", c: "g", k: "ma"});
+      else if (side < 0 && cooled(st, "ma", now, MA_COOLDOWN_S)) sig.push({t: "▼ MA CROSS DN", c: "r", k: "ma"});
     }
     st.maSide = side;
   }
   const {pct, ready} = pressureOf(st);
   const zone = !ready ? null : pct >= BUY_ZONE ? "buy" : pct <= SELL_ZONE ? "sell" : null;
   if (zone !== st.zone) {
-    if (zone === "buy" && cooled(st, "p_buy", now)) sig.push({t: "BUY PRESSURE", c: "g"});
-    else if (zone === "sell" && cooled(st, "p_sell", now)) sig.push({t: "SELL PRESSURE", c: "r"});
+    if (zone === "buy" && cooled(st, "p_buy", now)) sig.push({t: "BUY PRESSURE", c: "g", k: "pressure"});
+    else if (zone === "sell" && cooled(st, "p_sell", now)) sig.push({t: "SELL PRESSURE", c: "r", k: "pressure"});
     st.zone = zone;
   }
   if (tk.bid && tk.ask) {
     const mid = (tk.bid + tk.ask) / 2, bp = (tk.ask - tk.bid) / mid * 10000;
     const wide = bp >= spreadThreshold(st);
-    if (wide && !st.wide && cooled(st, "spread", now)) sig.push({t: `⚠ WIDE SPREAD ${bp.toFixed(1)}bps`, c: "a"});
+    if (wide && !st.wide && cooled(st, "spread", now)) sig.push({t: `⚠ WIDE SPREAD ${bp.toFixed(1)}bps`, c: "a", k: "spread"});
     st.wide = wide; st.spreads.push(bp); if (st.spreads.length > SPREAD_SAMPLES) st.spreads.shift();
   }
   const hot = volAccelerating(st, now);
-  if (hot && !st.hot && cooled(st, "vol", now)) sig.push({t: "🔥 HEAVY VOLUME", c: "cs"});
+  if (hot && !st.hot && cooled(st, "vol", now)) sig.push({t: "🔥 HEAVY VOLUME", c: "cs", k: "volume"});
   st.hot = hot;
   const bo = boardOf(st, now);
-  if (bo.selloff !== !!st.selloff) { if (bo.selloff && cooled(st, "selloff", now)) sig.push({t: `SELL-OFF ${bo.chg.toFixed(2)}%`, c: "rs"}); st.selloff = bo.selloff; }
-  if (bo.surge !== !!st.surge) { if (bo.surge && cooled(st, "surge", now)) sig.push({t: `BUY SURGE +${bo.chg.toFixed(2)}%`, c: "gs"}); st.surge = bo.surge; }
+  if (bo.selloff !== !!st.selloff) { if (bo.selloff && cooled(st, "selloff", now)) sig.push({t: `SELL-OFF ${bo.chg.toFixed(2)}%`, c: "rs", k: "move"}); st.selloff = bo.selloff; }
+  if (bo.surge !== !!st.surge) { if (bo.surge && cooled(st, "surge", now)) sig.push({t: `BUY SURGE +${bo.chg.toFixed(2)}%`, c: "gs", k: "move"}); st.surge = bo.surge; }
   return {sig, ma};
 }
 
@@ -539,6 +544,7 @@ function sparkline(prices) {
    =================================================================== */
 const logLines = []; const pending = {};
 let sigOnly = false;
+const sigKinds = new Set(["ma", "pressure", "spread", "volume", "move"]);
 function flushPending(prod) {
   const p = pending[prod]; if (!p) return;
   clearTimeout(p.timer); delete pending[prod];
@@ -582,13 +588,15 @@ function renderBoard() {
   }).join("");
 }
 function renderLog() {
-  const rows = logLines.filter(l => !sigOnly || l.signals.length).slice(0, 80).map(l => {
+  const shown = l => sigOnly ? l.signals.filter(x => sigKinds.has(x.k)) : l.signals;
+  const rows = logLines.filter(l => !sigOnly || shown(l).length).slice(0, 80).map(l => {
+    const sigs = shown(l), showPr = !sigOnly || sigs.some(x => x.k === "pressure");
     const lat = l.lat == null ? "" : l.lat < 0 ? "lat ≤0ms" : `lat ${Math.round(l.lat)}ms`;
     const sz = l.size >= 1 ? nf(l.size, 2) : l.size.toFixed(6).replace(/0+$/, "");
     return `<div class="line ${l.side === "buy" ? "lb" : l.side === "sell" ? "ls" : ""}"><div class="l1 mono"><span class="t">${hhmmss(l.ts)}</span><b>${dispHtml(l.prod)}</b>
       <span class="pr ${l.side === "buy" ? "up" : l.side === "sell" ? "dn" : ""}">$${nf(l.price, l.dec)}</span>
       <span class="dim">${esc(l.side)} ${sz}${l.n > 1 ? " ×" + l.n : ""}</span></div>
-      <div class="l2 mono">${l.signals.map(s => `<span class="sig ${s.c}">${esc(s.t)}</span>`).join("")}${pressureHtml(l.pressure)}${l.ma ? `<span>MA ${nf(l.ma, l.dec)}</span>` : ""}<span>${lat}</span></div></div>`;
+      <div class="l2 mono">${sigs.map(s => `<span class="sig ${s.c}">${esc(s.t)}</span>`).join("")}${showPr ? pressureHtml(l.pressure) : ""}${l.ma ? `<span>MA ${nf(l.ma, l.dec)}</span>` : ""}<span>${lat}</span></div></div>`;
   });
   $("#log").innerHTML = rows.join("") || `<div class="empty">${sigOnly ? "No signals yet." : "Waiting for trades…"}</div>`;
 }
@@ -1103,11 +1111,13 @@ function showTab(name) {
   dirty.charts = dirty.log = dirty.trade = true; paint(); window.scrollTo(0, 0);
 }
 $$("nav button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
-$("#f-all").onclick = () => { sigOnly = false; $("#f-all").classList.add("on"); $("#f-sig").classList.remove("on"); renderLog(); };
-$("#f-sig").onclick = () => { sigOnly = true; $("#f-sig").classList.add("on"); $("#f-all").classList.remove("on"); renderLog(); };
+const setSigUI = () => { $("#sigKinds").style.display = sigOnly ? "flex" : "none"; };
+$("#f-all").onclick = () => { sigOnly = false; setSigUI(); $("#f-all").classList.add("on"); $("#f-sig").classList.remove("on"); renderLog(); };
+$("#f-sig").onclick = () => { sigOnly = true; setSigUI(); $("#f-sig").classList.add("on"); $("#f-all").classList.remove("on"); renderLog(); };
 $("#ver").textContent = "v" + APP_VERSION;
 $("#ver").title = "Version " + APP_VERSION + " · " + APP_DATE;
 $("#s-ver").innerHTML = `<b>Version ${APP_VERSION}</b> (${APP_DATE})<br>` + APP_NOTES.map(esc).join("<br>");
+$$("#sigKinds button").forEach(b => b.onclick = () => { const k = b.dataset.k; sigKinds.has(k) ? sigKinds.delete(k) : sigKinds.add(k); b.classList.toggle("on", sigKinds.has(k)); renderLog(); });
 $("#f-clear").onclick = () => { logLines.length = 0; renderLog(); };
 
 let orderType = "market";
