@@ -99,7 +99,7 @@ canvas.ind{display:none;margin-top:8px}
 .line{border-left:4px solid transparent;padding:10px 6px 10px 10px} .line.lb{border-left-color:var(--up)} .line.ls{border-left-color:var(--dn)}
 .l1{font-size:16px} .l1 .pr{font-size:17px} .l2{font-size:13px;gap:8px}
 .ver{font-size:11px;font-weight:600;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 5px;vertical-align:middle}
-#board,#meters{display:grid;gap:10px;margin:2px 0 12px}
+#board,#meters,#slowMeters{display:grid;gap:10px;margin:2px 0 12px}
 .mcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
 .mcard.st-up{border-left-color:var(--up)} .mcard.st-dn{border-left-color:var(--dn)}
 .mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:8px}
@@ -193,6 +193,8 @@ nav button.on{color:var(--accent)}
 
   <section id="tab-meters" class="tab"><div id="meters"></div></section>
 
+  <section id="tab-slow" class="tab"><div id="slowMeters"></div></section>
+
   <section id="tab-log" class="tab">
     <div id="board"></div>
     <div class="row">
@@ -256,6 +258,7 @@ nav button.on{color:var(--accent)}
   <button data-tab="charts" class="on"><span>📈</span>Charts</button>
   <button data-tab="log"><span>🧾</span>Ticker</button>
   <button data-tab="meters"><span>🧭</span>Meters</button>
+  <button data-tab="slow"><span>⏳</span>Slow</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
 
@@ -320,8 +323,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.1.3", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.1.3: Meters tab: Pump (fast) and Build (slow) meters size their window to each coin's trade speed and show it; \"too quiet\" instead of a guess; 5-minute high/low readout; top chip highlights a pump flag on any coin",
+const APP_VERSION = "2.2.0", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.2.0: New Slow tab: 5 min / 15 min / 1 hour lean meters with 15 min and 1 hour high/low, for slower movements. Meters tab renamed Fast / Medium / Building",
+                   "2.1.3: Meters tab: Pump (fast) and Build (slow) meters size their window to each coin's trade speed and show it; \"too quiet\" instead of a guess; 5-minute high/low readout; top chip highlights a pump flag on any coin",
                    "2.1.2: Pump flags (Early / Confirmed) on the Meters page and Ticker board badge: 8-trade buy burst scaled to each coin's volatility; Confirmed adds heavy volume + new 2-minute high",
                    "2.1.1: Fast meter now 15s flow / 30s move (was 10s / 20s): needle flips up to ~45% less often",
                    "2.1.0: New Meters tab: Fast (15s), Medium (25s) and Slow (90s) lean meters per coin, compared against each other with an agree/reversal verdict",
@@ -520,6 +524,10 @@ function updateState(st, tk, now) {
   (st.hist || (st.hist = [])).push({t: now, p: tk.price}); while (st.hist.length && st.hist[0].t < now - 200) st.hist.shift();
   const q5 = st.p5 || (st.p5 = []);      // 5s price samples (30 min) for per-coin typical-move scaling and the 5-minute high/low
   if (!q5.length || now - q5[q5.length - 1].t >= 5) { q5.push({t: now, p: tk.price}); while (q5[0].t < now - 1900) q5.shift(); }
+  { const bk = st.b10 || (st.b10 = []), t0 = Math.floor(now / 10) * 10, lb = bk[bk.length - 1];      // 10s buckets for the Slow tab (3h)
+    if (!lb || lb.t0 !== t0) { bk.push({t0, o: tk.price, c: tk.price, h: tk.price, l: tk.price, buy: 0, tot: 0, n: 0}); while (bk[0].t0 < now - 10800) bk.shift(); }
+    const b = bk[bk.length - 1]; b.c = tk.price; if (tk.price > b.h) b.h = tk.price; if (tk.price < b.l) b.l = tk.price;
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) { const d = tk.size * tk.price; b.tot += d; b.n++; if (tk.side === "buy") b.buy += d; } }
   if (tk.size > 0) st.flow.push({t: now, size: tk.size, side: tk.side});
   if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) {      // longer tape for the Meters page
     (st.tape || (st.tape = [])).push({t: now, size: tk.size, side: tk.side, p: tk.price});
@@ -954,6 +962,7 @@ function paint() {
   if (dirty.board && activeTab === "log") { dirty.board = false; renderBoard(); }
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
   if (activeTab === "meters") renderMeters();
+  if (activeTab === "slow") renderSlow();
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
 const METER_FLOW_S = 25, METER_MIN_TRADES = 5, METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
@@ -991,9 +1000,9 @@ function sparkSvg(st, now) {
 // Meters page: Pump (fast) and Build (slow) size their window to the coin's trade speed: the span of the last N trades,
 // kept between wmin and wmax seconds. Busy coins get short windows, slow coins stretch up to wmax. Medium stays the fixed
 // 25s board-card meter. Move scores are scaled to the coin's own typical move over the same window.
-const HORIZONS = [{k: "fast", name: "Pump", ad: {N: 12, wmin: 3, wmax: 30, tauMin: 6}},
+const HORIZONS = [{k: "fast", name: "Fast", ad: {N: 12, wmin: 3, wmax: 30, tauMin: 6}},
                   {k: "mid", name: "Medium"},
-                  {k: "slow", name: "Build", ad: {N: 120, wmin: 40, wmax: 300, tauMin: 10}}];
+                  {k: "slow", name: "Building", ad: {N: 120, wmin: 40, wmax: 300, tauMin: 10}}];
 function typMove(st, lagS) {
   const q = st.p5 || [], lag = Math.max(1, Math.round(lagS / 5)), vals = [];
   for (let i = q.length - 1; i >= lag; i -= 2) vals.push(Math.abs(q[i].p / q[i - lag].p - 1));
@@ -1037,7 +1046,7 @@ function rangeHtml(st, now) {      // where price sits against its last 5 minute
   if (px < lo.p) lo = {t: now, p: px};
   const age = t => { const sec = Math.round(now - t); return sec < 90 ? sec + "s ago" : (sec / 60).toFixed(1) + " min ago"; };
   const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
-  return `<span class="k">5 min</span><span class="dim mono">high $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${fh.toFixed(2)}%</span> (${age(hi.t)}) · low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> (${age(lo.t)})</span>`;
+  return `<span class="k">5 min</span><span class="dim mono">high $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> (${age(hi.t)}) · low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> (${age(lo.t)})</span>`;
 }
 function renderMeters() {
   const now = nowS();
@@ -1046,7 +1055,7 @@ function renderMeters() {
     const v = HORIZONS.map(H => leanAt(st, now, H)), [f, m, sl] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
     let verdict, vc = "";
     if (v.every(x => x != null) && sg(f) && sg(f) === sg(m) && sg(m) === sg(sl)) { verdict = `All three agree: ${sg(f) > 0 ? "buying" : "selling"}`; vc = sg(f) > 0 ? "up" : "dn"; }
-    else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Pump and Build disagree: possible reversal"; vc = "amber"; }
+    else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Fast and Building disagree: possible reversal"; vc = "amber"; }
     else verdict = v.some(x => x == null) ? "Waiting for enough trades…" : "Mixed: no clear agreement";
     const cell = (H, x) => {
       const i = st.leanInfo && st.leanInfo[H.k], quiet = H.k !== "mid" && i && i.quiet;
@@ -1057,8 +1066,66 @@ function renderMeters() {
       <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
       <div class="mpump">${pumpHtml(st, now)}</div>
       <div class="mpump">${rangeHtml(st, now)}</div>
-      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Pump", "Medium")}${cmpLine(m, sl, "Medium", "Build")}</div></div>`;
+      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Fast", "Medium")}${cmpLine(m, sl, "Medium", "Building")}</div></div>`;
   }).join("") + `<div class="dim" style="font-size:12px">Meters describe what just happened in each window. They don't predict the next move.</div>`;
+}
+// Slow tab: the same lean score over 5 min / 15 min / 1 hour, from 10s buckets. Move is scaled to the coin's own typical move over
+// the same span (taken from up to 3h of history; long spans borrow the 15 min figure scaled by sqrt of time).
+const SLOWH = [{k: "s5", name: "5 min", sec: 300}, {k: "s15", name: "15 min", sec: 900}, {k: "s60", name: "1 hour", sec: 3600}];
+function typSlow(bk, sec) {
+  const L = Math.round(sec / 10), vals = [];
+  for (let i = bk.length - 1; i >= L; i -= 6) vals.push(Math.abs(bk[i].c / bk[i - L].o - 1));
+  return vals.length >= 20 ? median(vals) : 0;
+}
+function slowAt(st, now, H) {
+  const bk = st.b10 || [], info = (st.slowInfo || (st.slowInfo = {}));
+  const have = bk.length ? now - bk[0].t0 : 0;
+  info[H.k] = {have, w: Math.min(H.sec, have), n: 0};
+  if (have < Math.max(60, H.sec * 0.5)) { info[H.k].warm = true; return null; }      // not enough history yet: say so, never guess
+  const w = Math.min(H.sec, have), cut = now - w;
+  let a = bk.length; while (a > 0 && bk[a - 1].t0 >= cut) a--;
+  let tot = 0, buys = 0, n = 0; for (let i = a; i < bk.length; i++) { tot += bk[i].tot; buys += bk[i].buy; n += bk[i].n; }
+  info[H.k] = {have, w, n};
+  if (n < 10 || !(tot > 0)) { info[H.k].quiet = true; return null; }
+  const parts = [(buys / tot - 0.5) * 2];
+  let typ = typSlow(bk, Math.min(w, 900)); if (w > 900) typ *= Math.sqrt(w / 900);
+  const last = bk[bk.length - 1], old = bk[Math.max(a - 1, 0)] || bk[0];
+  if (typ > 0) parts.push(Math.max(-1, Math.min(1, (last.c / old.o - 1) / (typ * 3))));
+  const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.slowLean || (st.slowLean = {}))[H.k], dt = m ? now - m.t : 0;
+  st.slowLean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / Math.max(10, w / 20))) : raw, t: now};
+  return st.slowLean[H.k].v;
+}
+function slowRange(st, now, sec, lab) {
+  const bk = st.b10 || [], px = st.price; if (!bk.length || px == null) return `<span class="k">${lab}</span><span class="dim">collecting…</span>`;
+  let hi = null, lo = null;
+  for (let i = bk.length - 1; i >= 0 && bk[i].t0 >= now - sec; i--) { if (!hi || bk[i].h > hi.p) hi = {t: bk[i].t0, p: bk[i].h}; if (!lo || bk[i].l < lo.p) lo = {t: bk[i].t0, p: bk[i].l}; }
+  if (!hi) return `<span class="k">${lab}</span><span class="dim">collecting…</span>`;
+  if (px > hi.p) hi = {t: now, p: px};
+  if (px < lo.p) lo = {t: now, p: px};
+  const age = t => { const sec2 = Math.round(now - t); return sec2 < 90 ? sec2 + "s ago" : sec2 < 5400 ? Math.round(sec2 / 60) + " min ago" : (sec2 / 3600).toFixed(1) + " h ago"; };
+  const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
+  return `<span class="k">${lab}</span><span class="dim mono">high $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> (${age(hi.t)}) · low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> (${age(lo.t)})</span>`;
+}
+function renderSlow() {
+  const now = nowS(), mm = x => x >= 3600 ? (x / 3600).toFixed(1) + " h" : Math.round(x / 60) + " min";
+  $("#slowMeters").innerHTML = cfg.products.map(p => {
+    const st = S[p]; if (!st) return "";
+    const v = SLOWH.map(H => slowAt(st, now, H)), [a, b, c] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
+    let verdict, vc = "";
+    if (v.every(x => x != null) && sg(a) && sg(a) === sg(b) && sg(b) === sg(c)) { verdict = `All three agree: ${sg(a) > 0 ? "buying" : "selling"}`; vc = sg(a) > 0 ? "up" : "dn"; }
+    else if (a != null && c != null && sg(a) && sg(c) && sg(a) !== sg(c)) { verdict = "5 min and 1 hour disagree: trend may be turning"; vc = "amber"; }
+    else verdict = v.some(x => x == null) ? "Still collecting history…" : "Mixed: no clear agreement";
+    const cell = (H, x) => {
+      const i = st.slowInfo[H.k], note = i.warm ? `warming ${mm(i.have)} of ${mm(H.sec)}` : i.quiet ? "too quiet" : leanWord(x);
+      const win = i.warm ? "…" : `last ${mm(i.w)} · ${i.n} trades`;
+      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${note}</div><div class="mwin">${win}</div></div>`;
+    };
+    return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
+      <div class="mrow">${SLOWH.map((H, i) => cell(H, v[i])).join("")}</div>
+      <div class="mpump">${slowRange(st, now, 900, "15 min")}</div>
+      <div class="mpump">${slowRange(st, now, 3600, "1 hour")}</div>
+      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(a, b, "5 min", "15 min")}${cmpLine(b, c, "15 min", "1 hour")}</div></div>`;
+  }).join("") + `<div class="dim" style="font-size:12px">History builds while the app is open and resets on reload. These meters describe what happened over each span. They don't predict the next move.</div>`;
 }
 function renderStrip() {
   $("#strip").innerHTML = cfg.products.map(p => {
