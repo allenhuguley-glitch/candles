@@ -119,6 +119,11 @@ canvas.ind{display:none;margin-top:8px}
 .mcmp{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-size:calc(15px*var(--ts))}
 .mrow>div{min-width:0}
 .mpump .badge{white-space:normal;max-width:100%}
+.mpump .badge.pf{display:flex;flex-direction:column;gap:2px;padding:8px 14px;border-radius:10px}
+.mpump .badge.pf b{font-size:calc(19px*var(--ts));line-height:1.15;letter-spacing:.01em}
+.mpump .badge.pf small{font-size:calc(14px*var(--ts));font-weight:600;opacity:.9}
+.mpump .badge.stale{background:var(--card2);color:var(--dim)}
+.chip .n b.pk{font-size:calc(15px*var(--ts));font-weight:800}
 .mpump.rg{display:block}
 .cue{margin-top:10px;border-radius:8px;padding:6px 10px;font-weight:700;background:var(--dnbg);color:var(--dn);font-size:calc(15px*var(--ts))}
 .cue small{display:block;font-weight:400;color:var(--dim);font-size:calc(13px*var(--ts))}
@@ -338,8 +343,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.5.1", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.5.1: Warm start fixes: busy coins now load the full 10 minutes (page cap raised from 6 to 12 pages), and after the app was hidden for 30 s or more, the connection dropped, or the network came back, each coin's last 10 minutes are reloaded so the meters have no hole",
+const APP_VERSION = "2.5.2", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.5.2: Pump flags are bigger, show their age, and turn grey with a STALE label once they are 90 s old or Building has turned bearish (-0.30 or lower) and easier to read: on the Meters tab the flag name and move (e.g. EARLY ▲ +1.13%) are large, with buy share and age underneath; the ▲ EARLY / ▲ PUMP tag on the ticker chips is larger too and now shows the flag's own move (the percentage under the price is the chart-window change, a different number)",
+                  "2.5.1: Warm start fixes: busy coins now load the full 10 minutes (page cap raised from 6 to 12 pages), and after the app was hidden for 30 s or more, the connection dropped, or the network came back, each coin's last 10 minutes are reloaded so the meters have no hole",
                   "2.5.0: Warm start: when the app opens (or a coin is added) it first loads the last 10 minutes of trades for each coin and replays them through the meters, Building shading, cue, flags and Slow tab, so they have something to build from straight away. If that load fails or is slow the app just starts live as before",
                   "2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
                    "2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
@@ -1152,9 +1158,15 @@ function cmpLine(a, b, an, bn) {
   return Math.abs(d) < 0.15 ? `<div class="dim">${an} in line with ${bn}</div>`
     : `<div class="${d > 0 ? "up" : "dn"}">${an} ${d > 0 ? "above" : "below"} ${bn} · turning ${d > 0 ? "up" : "down"} (${d > 0 ? "+" : ""}${d.toFixed(2)})</div>`;
 }
+// A pump flag is "stale" once it is 90 s old or Building has turned bearish (-0.30 or lower): it is still a record of what happened, but no longer a read on now.
+function pumpStale(st, now, lvl) {
+  const f = st.pump && st.pump[lvl]; if (!f) return false;
+  const bl = leanAt(st, now, HORIZONS[2]);
+  return now - f.t >= 90 || (bl != null && bl <= CUE_ON);
+}
 function pumpHtml(st, now) {
   const P = st.pump || {}, one = (lvl, lab) => P[lvl] && now - P[lvl].t < PUMP_SHOW
-    ? `<span class="badge up">${lab} ▲ +${P[lvl].mv.toFixed(2)}% · ${P[lvl].buy.toFixed(0)}% buys · ${Math.round(now - P[lvl].t)}s ago</span>` : "";
+    ? `<span class="badge ${pumpStale(st, now, lvl) ? "stale" : "up"} pf"><b>${lab} ▲ +${P[lvl].mv.toFixed(2)}%</b><small>${P[lvl].buy.toFixed(0)}% buys · ${Math.round(now - P[lvl].t)} s ago${pumpStale(st, now, lvl) ? " · STALE" : ""}</small></span>` : "";
   const h = one("conf", "CONFIRMED") + one("early", "EARLY");
   return `<span class="k">Flags</span>${h || '<span class="dim">no pump signal</span>'}`;
 }
@@ -1276,7 +1288,7 @@ function renderStrip() {
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
     const pk = pumpNow(st, nowS());
     const win = ["charts", "log", "meters", "slow"].includes(activeTab) && cfg.products.length > 1, on = win && vis(p);
-    return `<div class="chip mono${pk ? " hot" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${pk ? ` <b class="up">▲ ${pk === "conf" ? "PUMP" : "EARLY"}</b>` : ""}</div>
+    return `<div class="chip mono${pk ? " hot" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${pk ? ` <b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b>` : ""}</div>
       <div class="p ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div>
       <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div></div>`;
   }).join("");
