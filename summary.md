@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-02T05:43:05Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-02T05:45:53Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -55,5 +55,7 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf-bb | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | control | 9 | 11% | -13.45 | -1.49 | -1.85 | 1 | 0 | 5 | 3 |
 | early | 1 | 0% | -1.50 | -1.50 | -1.50 | 0 | 0 | 1 | 0 |
+
+19 lane rows are 13 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).
