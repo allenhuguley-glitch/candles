@@ -323,8 +323,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.2.0", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.2.0: New Slow tab: 5 min / 15 min / 1 hour lean meters with 15 min and 1 hour high/low, for slower movements. Meters tab renamed Fast / Medium / Building",
+const APP_VERSION = "2.2.1", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.2.1: Meters tab back to the 2.1.2 fixed windows: Fast 15s, Medium 25s, Building 90s (the adaptive Pump/Build windows from 2.1.3 are removed)",
+                   "2.2.0: New Slow tab: 5 min / 15 min / 1 hour lean meters with 15 min and 1 hour high/low, for slower movements. Meters tab renamed Fast / Medium / Building",
                    "2.1.3: Meters tab: Pump (fast) and Build (slow) meters size their window to each coin's trade speed and show it; \"too quiet\" instead of a guess; 5-minute high/low readout; top chip highlights a pump flag on any coin",
                    "2.1.2: Pump flags (Early / Confirmed) on the Meters page and Ticker board badge: 8-trade buy burst scaled to each coin's volatility; Confirmed adds heavy volume + new 2-minute high",
                    "2.1.1: Fast meter now 15s flow / 30s move (was 10s / 20s): needle flips up to ~45% less often",
@@ -531,7 +532,7 @@ function updateState(st, tk, now) {
   if (tk.size > 0) st.flow.push({t: now, size: tk.size, side: tk.side});
   if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) {      // longer tape for the Meters page
     (st.tape || (st.tape = [])).push({t: now, size: tk.size, side: tk.side, p: tk.price});
-    while (st.tape.length && (st.tape[0].t < now - 320 || st.tape.length > 8000)) st.tape.shift();
+    while (st.tape.length && (st.tape[0].t < now - 100 || st.tape.length > 8000)) st.tape.shift();
   }
   while (st.flow.length && st.flow[0].t < now - (RECENT_S + BASELINE_S)) st.flow.shift();
   if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) pumpCheck(st, now);
@@ -997,37 +998,26 @@ function sparkSvg(st, now) {
   return `<svg class="spk" viewBox="0 0 90 16" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--${c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Meters page: the same lean score at three horizons, compared side by side. Medium is exactly the board-card meter.
-// Meters page: Pump (fast) and Build (slow) size their window to the coin's trade speed: the span of the last N trades,
-// kept between wmin and wmax seconds. Busy coins get short windows, slow coins stretch up to wmax. Medium stays the fixed
-// 25s board-card meter. Move scores are scaled to the coin's own typical move over the same window.
-const HORIZONS = [{k: "fast", name: "Fast", ad: {N: 12, wmin: 3, wmax: 30, tauMin: 6}},
-                  {k: "mid", name: "Medium"},
-                  {k: "slow", name: "Building", ad: {N: 120, wmin: 40, wmax: 300, tauMin: 10}}];
-function typMove(st, lagS) {
-  const q = st.p5 || [], lag = Math.max(1, Math.round(lagS / 5)), vals = [];
-  for (let i = q.length - 1; i >= lag; i -= 2) vals.push(Math.abs(q[i].p / q[i - lag].p - 1));
-  return vals.length >= 30 ? median(vals) : 0;
-}
+// Meters page: the same lean score at three fixed horizons, compared side by side. Medium is exactly the board-card meter.
+const HORIZONS = [{k: "fast", name: "Fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4},
+                  {k: "mid", name: "Medium", flowS: METER_FLOW_S, moveS: TREND_S},
+                  {k: "slow", name: "Building", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20}];
 function leanAt(st, now, H) {
   if (H.k === "mid") return meterScore(st, now);
-  const A = H.ad, tape = st.tape || [], info = (st.leanInfo || (st.leanInfo = {}));
-  if (tape.length < 3) { info[H.k] = {quiet: true, w: A.wmax, n: tape.length}; return null; }
-  const span = now - tape[Math.max(tape.length - A.N, 0)].t, w = Math.min(Math.max(span, A.wmin), A.wmax), cut = now - w;
-  let a = tape.length; while (a > 0 && tape[a - 1].t >= cut) a--;
-  const n = tape.length - a;
-  let tot = 0, buys = 0;
-  for (let i = a; i < tape.length; i++) { const d = tape[i].size * tape[i].p; tot += d; if (tape[i].side === "buy") buys += d; }
-  info[H.k] = {w, n};
-  if (n < 3 || !(tot > 0)) { info[H.k].quiet = true; return null; }      // too few trades: show "too quiet", never a guess
-  const parts = [(buys / tot - 0.5) * 2], typ = typMove(st, w);
-  if (typ > 0) parts.push(Math.max(-1, Math.min(1, (tape[tape.length - 1].p / tape[Math.max(a - 1, 0)].p - 1) / (typ * 3))));
+  const parts = [], tape = st.tape || [], cut = now - H.flowS;
+  let tot = 0, buys = 0, n = 0;
+  for (let i = tape.length - 1; i >= 0 && tape[i].t >= cut; i--) { n++; tot += tape[i].size; if (tape[i].side === "buy") buys += tape[i].size; }
+  if (n >= H.minN && tot > 0) parts.push((buys / tot - 0.5) * 2);
+  const h = st.hist || [], old = h.find(x => x.t >= now - H.moveS), last = h[h.length - 1];
+  if (old && last && last.t - old.t >= H.minSpan) parts.push(Math.max(-1, Math.min(1, (last.p / old.p - 1) * 100 / (MOVE_PCT * 3 * Math.sqrt(H.moveS / 60)))));
+  if (!parts.length) return null;
   const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.lean || (st.lean = {}))[H.k], dt = m ? now - m.t : 0;
-  st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / Math.max(A.tauMin, w / 4))) : raw, t: now};
+  st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / H.tau)) : raw, t: now};
   return st.lean[H.k].v;
 }
 const leanWord = v => v == null ? "warming up" : Math.abs(v) < 0.15 ? "balanced" : (v > 0 ? "buy" : "sell") + (Math.abs(v) >= 0.5 ? " strong" : " lean");
 function cmpLine(a, b, an, bn) {
-  if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: not enough data yet</div>`;
+  if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: warming up…</div>`;
   const d = a - b;
   return Math.abs(d) < 0.15 ? `<div class="dim">${an} in line with ${bn}</div>`
     : `<div class="${d > 0 ? "up" : "dn"}">${an} ${d > 0 ? "above" : "below"} ${bn} · turning ${d > 0 ? "up" : "down"} (${d > 0 ? "+" : ""}${d.toFixed(2)})</div>`;
@@ -1056,11 +1046,10 @@ function renderMeters() {
     let verdict, vc = "";
     if (v.every(x => x != null) && sg(f) && sg(f) === sg(m) && sg(m) === sg(sl)) { verdict = `All three agree: ${sg(f) > 0 ? "buying" : "selling"}`; vc = sg(f) > 0 ? "up" : "dn"; }
     else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Fast and Building disagree: possible reversal"; vc = "amber"; }
-    else verdict = v.some(x => x == null) ? "Waiting for enough trades…" : "Mixed: no clear agreement";
+    else verdict = v.some(x => x == null) ? "Warming up…" : "Mixed: no clear agreement";
     const cell = (H, x) => {
-      const i = st.leanInfo && st.leanInfo[H.k], quiet = H.k !== "mid" && i && i.quiet;
-      const win = H.k === "mid" ? `last ${METER_FLOW_S}s` : i ? `last ${i.w < 10 ? i.w.toFixed(1) : Math.round(i.w)}s · ${i.n} trades` : "…";
-      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${quiet ? "too quiet" : leanWord(x)}</div><div class="mwin">${win}</div></div>`;
+      const win = `last ${H.flowS}s`;
+      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${leanWord(x)}</div><div class="mwin">${win}</div></div>`;
     };
     return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
       <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
