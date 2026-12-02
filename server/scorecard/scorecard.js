@@ -194,13 +194,58 @@ let commits = [];
 try { commits = execFileSync("git", ["-C", dir, "log", "--format=%ct"], {stdio: ["ignore", "pipe", "ignore"]}).toString().trim().split("\n").filter(Boolean).map(Number).sort((a, b) => a - b); } catch (e) { commits = []; }
 const gaps = commits.slice(1).map((t, i) => (t - commits[i]) / 60);
 add("Operations", "O1", "Push cadence", 1, "median minutes between commits (git log); 100 at <=20 min, 0 at >=90; needs 6 commits", 6, commits.length, () => med(gaps), v => lin(v, 90, 20), v => f2(v, 0) + " min");
-const OK_FILES = /^(flags\.csv|paper-trades\.csv|minute-\d{4}-\d{2}-\d{2}\.csv|summary\.md|README\.md|\.gitignore|\.git|\.state)$/;
+const OK_FILES = /^(flags\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|paper-trades\.csv|minute-\d{4}-\d{2}-\d{2}\.csv|summary\.md|README\.md|\.gitignore|\.git|\.state)$/;
 const stray = files.filter(f => !OK_FILES.test(f));
-add("Operations", "O2", "Stray files in the logs folder", 2, "count of entries other than flags.csv, paper-trades.csv, minute-*.csv, summary.md, README.md, .gitignore; 0 = 100, 5+ = 0; always counts", 0, 1, () => stray.length, v => lin(v, 5, 0), v => v + (stray.length ? " (" + stray.join(", ") + ")" : ""));
+add("Operations", "O2", "Stray files in the logs folder", 2, "count of entries other than flags.csv, flags-open.csv, signals.csv, heartbeat.csv, paper-trades.csv, minute-*.csv, summary.md, README.md, .gitignore; 0 = 100, 5+ = 0; always counts", 0, 1, () => stray.length, v => lin(v, 5, 0), v => v + (stray.length ? " (" + stray.join(", ") + ")" : ""));
 let sumAge = null; try { const s = fs.readFileSync(path.join(dir, "summary.md"), "utf8").match(/Updated (\S+Z)/); if (s && tMax != null) sumAge = (T(s[1]) - (tMax + 60)) / 60; } catch (e) {}
 add("Operations", "O3", "Summary freshness", 1, "minutes between the last minute row and summary.md 'Updated' stamp (absolute); 100 at <=20, 0 at >=120", 0, sumAge == null ? 0 : 1, () => Math.abs(sumAge), v => lin(v, 120, 20), v => f2(v, 0) + " min");
 const incons = trades.filter(t => { if (t.gross == null || t.net == null || t.fin == null) return true; const cost = t.fin / 0.009; return Math.abs(t.net - (t.gross - (t.fin + t.fout) / cost * 100)) > 0.05 || !(t.xt >= t.et); });
 add("Operations", "O4", "Paper-trade row consistency", 1, "share of trades where net_pct = gross_pct - fees/cost (+/-0.05) and exit >= entry; 0 pts at 90%, 100 at 100%; needs 5", 5, trades.length, () => 1 - incons.length / trades.length, v => lin(v, 0.9, 1), pc);
+
+// ---------------------------------------------------------------- newer logs: flags-open.csv, signals.csv, heartbeat.csv
+const openCsv = readCsv(path.join(dir, "flags-open.csv")), sigCsv = readCsv(path.join(dir, "signals.csv")), beatCsv = readCsv(path.join(dir, "heartbeat.csv"));
+const isoS = t => new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+const fKey = f => isoS(f.t) + "|" + f.prod + "|" + f.lvl, flagByKey = {}; for (const f of flags) flagByKey[fKey(f)] = f;
+const sigRows = sigCsv.rows.filter(r => r.lane !== "control");
+const sKey = r => r.time_utc + "|" + r.prod + "|" + r.flag;
+const entered = (() => { const seen = new Set(); return sigRows.filter(r => r.result === "entered").filter(r => { if (seen.has(r.trade_key)) return false; seen.add(r.trade_key); return true; }); })();
+const openRows = openCsv.rows.map(r => ({key: r.time_utc + "|" + r.prod + "|" + r.flag, t: T(r.time_utc), live: r.live === "1", spread: n(r.spread_pct)})).filter(r => Number.isFinite(r.t));
+
+// ---- Execution (does the paper fill look like a real fill?)
+add("Execution", "X1", "Entry slippage vs flag price", 3, "median slip_pct (fill vs the flag price) over distinct entered trades in signals.csv; 100 at <=0.2%, 0 at >=1.0%; needs 15 trades", 15, entered.length,
+  () => med(entered.map(r => n(r.slip_pct))), v => lin(v, 1.0, 0.2), v => sg(v, 3) + "%");
+add("Execution", "X2", "Signal-to-entry delay", 1, "median delay_s of distinct entered trades; 100 at <=3 s, 0 at >=10 s; needs 15 trades", 15, entered.length, () => med(entered.map(r => n(r.delay_s))), v => lin(v, 10, 3), v => f2(v, 1) + " s");
+const flagOutcome = (() => { const m = {}; for (const r of sigRows) { if (r.result !== "entered" && r.result !== "missed") continue; const k = sKey(r); m[k] = m[k] || r.result === "entered"; if (r.result === "entered") m[k] = true; } return m; })();
+add("Execution", "X3", "Fill rate of live signals", 2, "flags that got bought by at least one lane / flags that were bought or missed (no trade within 60 s); 0 pts at 50%, 100 at 95%; needs 15 flags", 15, Object.keys(flagOutcome).length,
+  () => Object.values(flagOutcome).filter(Boolean).length / Object.keys(flagOutcome).length, v => lin(v, 0.5, 0.95), pc);
+const liveOpen = openRows.filter(r => r.live && Number.isFinite(r.spread));
+add("Execution", "X4", "Spread at flag time", 2, "median spread_pct (ask/bid - 1) of live flags in flags-open.csv; 100 at <=0.3%, 0 at >=1.5%; needs 15 flags", 15, liveOpen.length, () => med(liveOpen.map(r => r.spread)), v => lin(v, 1.5, 0.3), v => f2(v, 3) + "%");
+const oldOpen = openRows.filter(r => r.live && r.t < (tMax || 0) + 60 - 20 * 60), outKeys = new Set(flags.map(fKey));
+add("Execution", "X5", "Flags that reach their outcome row", 2, "live flags in flags-open.csv older than 20 min that also have a finished row in flags.csv; 0 pts at 80%, 100 at 100%; needs 10", 10, oldOpen.length,
+  () => oldOpen.filter(r => outKeys.has(r.key)).length / oldOpen.length, v => lin(v, 0.8, 1), pc);
+const entKeys = new Set(entered.map(r => r.trade_key)), sigStart = Math.min(...sigCsv.rows.map(r => T(r.time_utc)).filter(Number.isFinite));
+const flagTrades = trades.filter(t => t.lane !== "control" && t.et >= sigStart - 5);          // only trades from after the signal log began
+add("Data quality", "Q7", "Paper trades join to a logged signal", 1, "share of non-control rows in paper-trades.csv (entered after signals.csv began) whose prod|entry_utc matches an entered row in signals.csv; 0 pts at 90%, 100 at 100%; needs 5 trades", 5,
+  flagTrades.length, () => flagTrades.filter(t => entKeys.has(t.prod + "|" + isoS(t.et))).length / flagTrades.length, v => lin(v, 0.9, 1), pc);
+
+// ---- Filters, measured on what the lanes really blocked (signals.csv joined to flags.csv)
+const flagsOf = rows => { const seen = new Set(); return rows.map(r => flagByKey[sKey(r)]).filter(f => f && f.c15 != null && !seen.has(fKey(f)) && seen.add(fKey(f))); };
+const laneOf = (suffix, result, reasonRe) => flagsOf(sigRows.filter(r => r.lane.endsWith(suffix) && r.result === result && (!reasonRe || reasonRe.test(r.reason))));
+diffMetric("F4", "Building filter: bought vs blocked", 2, "in the -b lanes: median net 15m move of flags bought minus flags blocked for 'building_*' reasons (signals.csv); needs 15 episodes each",
+  laneOf("-b", "entered"), laneOf("-b", "blocked", /^building_/));
+diffMetric("F5", "BTC filter: bought vs blocked", 2, "in the -bb lanes: median net 15m move of flags bought minus flags blocked for 'btc_*' reasons (signals.csv); needs 15 episodes each",
+  laneOf("-bb", "entered"), laneOf("-bb", "blocked", /^btc_/));
+
+// ---- Feed health from heartbeat.csv (one row per push; counters restart with each program start)
+const runs = {}; for (const r of beatCsv.rows) { const k = r.started_utc; const o = runs[k] = runs[k] || {start: k, up: 0, rec: 0, sl: 0, bf: 0, rows: 0}; o.up = Math.max(o.up, n(r.uptime_s) || 0); o.rec = Math.max(o.rec, n(r.reconnects) || 0); o.sl = Math.max(o.sl, n(r.sleeps) || 0); o.bf = Math.max(o.bf, n(r.backfills) || 0); o.rows++; }
+const runList = Object.values(runs), upH = runList.reduce((a, r) => a + r.up, 0) / 3600;
+add("Coverage/uptime", "C4", "Feed reconnects per hour", 2, "reconnects / hours of program uptime (heartbeat.csv); 100 at <=0.5/h, 0 at >=6/h; needs 2 h of uptime", 2, upH, () => runList.reduce((a, r) => a + r.rec, 0) / upH, v => lin(v, 6, 0.5), v => f2(v) + "/h");
+add("Coverage/uptime", "C5", "Sleeps per hour", 2, "Mac sleeps or freezes detected / hours of uptime; 100 at 0, 0 at >=0.5/h; needs 2 h of uptime", 2, upH, () => runList.reduce((a, r) => a + r.sl, 0) / upH, v => lin(v, 0.5, 0), v => f2(v) + "/h");
+const beatT = beatCsv.rows.map(r => T(r.time_utc)).filter(Number.isFinite).sort((a, b) => a - b), beatGaps = beatT.slice(1).map((t, i) => (t - beatT[i]) / 60).filter(g => g < 240);
+add("Operations", "O5", "Heartbeat cadence", 1, "median minutes between heartbeat rows (gaps over 4 h, i.e. the logger was off, are ignored); 100 at <=20 min, 0 at >=90; needs 6 rows", 6, beatGaps.length + 1, () => med(beatGaps), v => lin(v, 90, 20), v => f2(v, 0) + " min");
+const tpmBy = {}; for (const r of beatCsv.rows) for (const part of (r.trades_per_min || "").split(";")) { const [c, v] = part.split(":"); if (c && n(v) != null) (tpmBy[c] = tpmBy[c] || []).push(n(v)); }
+const tpmMed = Object.entries(tpmBy).filter(([c]) => c !== "BTC").map(([c, a]) => [c, med(a)]);
+add("Coverage/uptime", "C6", "Coins busy enough to flag", 2, "share of non-BTC coins whose median trades/min in heartbeat.csv is >= 3 (below that the flag rule rarely fires); 0 pts at 25%, 100 at 75%; needs 6 heartbeat rows", 6, beatCsv.rows.length, () => tpmMed.filter(([, v]) => v >= 3).length / tpmMed.length, v => lin(v, 0.25, 0.75), v => pc(v) + " (" + tpmMed.map(([c, x]) => c + " " + f2(x, 1)).join(", ") + ")");
 
 // ---------------------------------------------------------------- scoring
 const CATS = [...new Set(M.map(m => m.cat))];
@@ -235,6 +280,19 @@ push("### Per coin (flags with 15-min outcome)");
 push("| Coin | Flags | Episodes | Up at 15m | Median net 15m | Median best (hi) | Median worst (lo) |"); push("|---|---|---|---|---|---|---|");
 for (const p of [...new Set(done.map(f => f.prod))]) { const a = done.filter(f => f.prod === p); push(`| ${p} | ${a.length} | ${epN(a)} | ${pc(a.filter(f => f.c15 > 0).length / a.length)} | ${sg(med(a.map(f => f.c15 - FEE)))}% | ${sg(med(a.map(f => f.hi)))}% | ${sg(med(a.map(f => f.lo)))}% |`); }
 push("");
+if (runList.length) {
+  push("### Program runs (heartbeat.csv)");
+  push("| Started (UTC) | Uptime | Reconnects | Catch-ups | Sleeps | Heartbeats |"); push("|---|---|---|---|---|---|");
+  for (const r of runList) push(`| ${r.start} | ${f2(r.up / 3600, 1)} h | ${r.rec} | ${r.bf} | ${r.sl} | ${r.rows} |`);
+  push("");
+}
+if (sigCsv.rows.length) {
+  const by = {}; for (const r of sigCsv.rows.filter(r => r.lane !== "control")) { const k = r.lane + " " + r.result + (r.reason ? " (" + r.reason + ")" : ""); by[k] = (by[k] || 0) + 1; }
+  push("### What the lanes did with each flag (signals.csv)");
+  push("| Lane and result | Count |"); push("|---|---|");
+  for (const [k, v] of Object.entries(by).sort()) push(`| ${k} | ${v} |`);
+  push("");
+}
 push("### Paper lanes");
 push("| Lane | Trades | Win | Mean net % | Mean MFE % | Mean MAE % | target/stop/bearish/time |"); push("|---|---|---|---|---|---|---|");
 for (const l of lanes) { const a = trades.filter(t => t.lane === l), r = k => a.filter(t => t.reason === k).length; push(`| ${l} | ${a.length} | ${pc(a.filter(t => t.usd > 0).length / a.length)} | ${sg(mean(a.map(t => t.net)))} | ${f2(mean(a.map(t => t.mfe)))} | ${f2(mean(a.map(t => t.mae)))} | ${r("target")}/${r("stop")}/${r("bearish")}/${r("time")} |`); }
@@ -260,6 +318,13 @@ if (!argv.includes("--no-history")) {
   const line = [new Date().toISOString().slice(0, 19) + "Z", path.basename(path.resolve(dir)), flags.length, nEpDone, trades.length, minRows.length, f2(spanMin, 0), overall == null ? "" : overall.toFixed(1), (evidence * 100).toFixed(0),
     ...catRows.map(c => c.score == null ? "" : c.score.toFixed(0)), ...M.map(m => m.score == null ? "" : m.score)].join(",");
   if (!fs.existsSync(HIST)) fs.writeFileSync(HIST, head + "\n");
+  else {                                                   // metrics were added since an older run: re-write old rows under the new header (blank where a column did not exist)
+    const old = fs.readFileSync(HIST, "utf8").split(/\r?\n/).filter(Boolean), oh = old[0].split(",");
+    if (old[0] !== head) {
+      const cols = head.split(",");
+      fs.writeFileSync(HIST, [head, ...old.slice(1).map(l => { const v = l.split(","), o = {}; oh.forEach((h, i) => { o[h] = v[i]; }); return cols.map(c => o[c] === undefined ? "" : o[c]).join(","); })].join("\n") + "\n");
+    }
+  }
   fs.appendFileSync(HIST, line + "\n");
   console.error("Appended to " + HIST);
 }
