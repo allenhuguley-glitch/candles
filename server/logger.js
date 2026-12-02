@@ -63,7 +63,7 @@ async function main() {
 
   const store = createStore(cfg, log), root = path.join(__dirname, "..");
   let pushOk = false;
-  if (cfg.push) { const r = await store.ensureRepo(root); pushOk = r.ok; log(r.ok ? `Logs folder: ${store.dir} (branch ${cfg.logsBranch})` : `Pushing is off for now: ${r.note}. Logs are still saved in ${store.dir}.`); }
+  if (cfg.push) { const r = await store.ensureRepo(root); pushOk = r.ok; log(r.ok ? `Logs folder: ${store.dir} (branch ${cfg.logsBranch})` : `Pushing is off for now: ${r.note}. Logs are still saved in ${store.dir}.`); if (r.ok && r.note) log(r.note + "."); }
   else log(`Logs folder: ${store.dir} (pushing is turned off)`);
 
   let paper = null, counts = {flags: 0, trades: 0, wins: 0};
