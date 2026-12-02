@@ -60,6 +60,12 @@ header h1{font-size:calc(17px*var(--ts));margin:0;font-weight:650;flex:1}
 .tag{font-size:calc(10px*var(--ts));font-weight:700;letter-spacing:.05em;border-radius:6px;padding:1px 5px;background:var(--amber);color:#2a1d00;vertical-align:middle}
 main{padding:8px 16px 16px}
 .tab{display:none} .tab.active{display:block}
+.fl-tbl{width:100%;border-collapse:collapse;font-size:calc(13px*var(--ts))}
+.fl-tbl th{color:var(--dim);font-weight:600;text-align:right;padding:4px 4px;font-size:calc(11px*var(--ts));text-transform:uppercase;letter-spacing:.04em}
+.fl-tbl td{padding:6px 4px;text-align:right;border-top:1px solid var(--line)}
+.fl-tbl th:first-child,.fl-tbl td:first-child{text-align:left}
+.fl-tbl .dim{color:var(--dim)}
+.fl-tbl td.fl-h{text-align:left;padding-top:12px;border-top:2px solid var(--line)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
 .card h2{margin:0 0 8px;font-size:calc(13px*var(--ts));letter-spacing:.04em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .chead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
@@ -213,6 +219,8 @@ nav button.on{color:var(--accent)}
 
   <section id="tab-slow" class="tab"><div id="slowMeters"></div></section>
 
+  <section id="tab-flags" class="tab"><div id="flagsBox"></div></section>
+
   <section id="tab-log" class="tab">
     <div id="board"></div>
     <div class="row">
@@ -277,6 +285,7 @@ nav button.on{color:var(--accent)}
   <button data-tab="log"><span>🧾</span>Ticker</button>
   <button data-tab="meters"><span>🧭</span>Meters</button>
   <button data-tab="slow"><span>⏳</span>Slow</button>
+  <button data-tab="flags"><span>🚩</span>Flags</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
 
@@ -338,13 +347,14 @@ const BUS_WS  = "wss://stream.binance.us:9443/stream?streams=";
 const BUS_REST = "https://api.binance.us";
 const GRAN    = [60, 300, 900, 3600, 21600, 86400];
 const BN_INT  = {60: "1m", 300: "5m", 900: "15m", 3600: "1h", 21600: "6h", 86400: "1d"};
-const KEY     = {settings: "cc.settings.v1", trades: "cc.trades.v1", orders: "cc.orders.v1"};
+const KEY     = {settings: "cc.settings.v1", trades: "cc.trades.v1", orders: "cc.orders.v1", flags: "cc.flags.v1"};
 const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}};
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.5.2", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.5.2: Pump flags are bigger, show their age, and turn grey with a STALE label once they are 90 s old or Building has turned bearish (-0.30 or lower) and easier to read: on the Meters tab the flag name and move (e.g. EARLY ▲ +1.13%) are large, with buy share and age underneath; the ▲ EARLY / ▲ PUMP tag on the ticker chips is larger too and now shows the flag's own move (the percentage under the price is the chart-window change, a different number)",
+const APP_VERSION = "2.6.0", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.6.0: New Flags tab, a flag and outcome log. Every Early and Confirmed flag is saved on this device with its price, buy share and the Building lean, then the price 1, 5 and 15 minutes later and the best and worst price inside 15 minutes. A summary shows how often flags were followed by a higher price, and how often they were still ahead after fees, split by Early, Confirmed and by whether Building was bearish. Copy CSV and Clear log buttons. Flags the page missed are completed from the 10-minute backfill; nothing is logged while the page is closed",
+  "2.5.2: Pump flags are bigger, show their age, and turn grey with a STALE label once they are 90 s old or Building has turned bearish (-0.30 or lower) and easier to read: on the Meters tab the flag name and move (e.g. EARLY ▲ +1.13%) are large, with buy share and age underneath; the ▲ EARLY / ▲ PUMP tag on the ticker chips is larger too and now shows the flag's own move (the percentage under the price is the chart-window change, a different number)",
                   "2.5.1: Warm start fixes: busy coins now load the full 10 minutes (page cap raised from 6 to 12 pages), and after the app was hidden for 30 s or more, the connection dropped, or the network came back, each coin's last 10 minutes are reloaded so the meters have no hole",
                   "2.5.0: Warm start: when the app opens (or a coin is added) it first loads the last 10 minutes of trades for each coin and replays them through the meters, Building shading, cue, flags and Slow tab, so they have something to build from straight away. If that load fails or is slow the app just starts live as before",
                   "2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
@@ -440,7 +450,7 @@ function newState() {
           first: nowS(), maSide: 0, zone: null, wide: false, hot: false, fired: {}, bars: [], lat: null};
 }
 function ensureState() {
-  for (const p of cfg.products) if (!S[p]) S[p] = newState();
+  for (const p of cfg.products) if (!S[p]) { S[p] = newState(); S[p].prod = p; }
 }
 
 /* ---------- candles ---------- */
@@ -627,6 +637,48 @@ function updateState(st, tk, now) {
   }
   while (st.flow.length && st.flow[0].t < now - (RECENT_S + BASELINE_S)) st.flow.shift();
   if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) pumpCheck(st, now);
+  flagTrack(st, tk.price, now);
+}
+/* ---------- flag log: every Early/Confirmed flag with what the price did next ---------- */
+// Each flag is stored (localStorage) with the price when it fired and the price 1, 5 and 15 minutes later, plus the best and worst
+// price reached inside 15 minutes. Prices come from the trade feed, so the warm-start backfill completes flags the page missed.
+const FL_H = [60, 300, 900], FL_MAX = 600, FL_GAP = 600;
+let FLAGS = store.get(KEY.flags, []); if (!Array.isArray(FLAGS)) FLAGS = [];
+const wallOf = now => Date.now() - (nowS() - now) * 1000;
+let flSave = null, flBusy = false;
+function flPersist() { if (!flSave) flSave = setTimeout(() => { flSave = null; store.set(KEY.flags, FLAGS); }, 1500); }
+function flagLog(st, lvl, p, now, f) {
+  const prod = st.prod; if (!prod) return;
+  const w = Math.round(wallOf(now));
+  if (FLAGS.some(e => e.prod === prod && e.lvl === lvl && Math.abs(e.w - w) < 30000)) return;     // already logged (replayed by a backfill)
+  const bl = leanAt(st, now, HORIZONS[2]);
+  FLAGS.push({prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false});
+  if (FLAGS.length > FL_MAX) FLAGS.splice(0, FLAGS.length - FL_MAX);
+  flPersist(); dirty.flags = true;
+}
+function flagTrack(st, price, now) {
+  if (!FLAGS.length) return;
+  const prod = st.prod, w = wallOf(now); let ch = false;
+  for (const e of FLAGS) {
+    if (e.done || e.prod !== prod || w <= e.lt) continue;
+    const gap = w - e.lt > FL_GAP * 1000;                    // feed was away longer than the backfill can cover: leave the rest blank
+    for (let i = 0; i < FL_H.length; i++) {
+      const due = e.w + FL_H[i] * 1000;
+      if (e.r[i] == null && w >= due) { e.r[i] = gap ? false : e.last; ch = true; }   // price standing at the horizon = the last trade before it
+    }
+    if (!gap && w <= e.w + FL_H[2] * 1000) { if (price > e.hi) e.hi = price; if (price < e.lo) e.lo = price; }
+    e.last = price; e.lt = w;
+    if (e.r.every(x => x != null)) e.done = true;
+    ch = true;
+  }
+  if (ch) { flPersist(); dirty.flags = true; }
+}
+const flFee = prod => (feeRate(prod, "taker") + feeRate(prod, "maker")) * 100;       // buy as taker, sell as maker
+function flStats(rows, i) {
+  const have = rows.filter(e => e.r[i]), v = have.map(e => (e.r[i] / e.p - 1) * 100);
+  if (!v.length) return null;
+  const net = have.map((e, k) => v[k] - flFee(e.prod));
+  return {n: v.length, up: v.filter(x => x > 0).length, med: median(v), net: net.filter(x => x > 0).length, netMed: median(net)};
 }
 // Pump flags. Early: last 8 trades are >=70% buys, span <=20s, and price rose >= max(1%, 3.3x this coin's typical 8-trade move).
 // Confirmed: a smaller rise (0.7x that) but also heavy volume and a new 2-minute high. Tuned on FIGHT trades (see PR notes).
@@ -639,7 +691,7 @@ function pumpCheck(st, now) {
   if (!(tot > 0 && buys / tot >= PUMP_BUY)) return;
   const mvs = []; for (let i = 7; i < tp.length; i++) if (tp[i].t >= now - 100) mvs.push(Math.abs(tp[i].p / tp[i - 7].p - 1));   // typical move over the last ~100s
   const J = Math.max(PUMP_FLOOR, PUMP_MULT * median(mvs)), P = st.pump || (st.pump = {});
-  const mark = lvl => { if (now - (P[lvl]?.t ?? -1e9) >= PUMP_COOL) P[lvl] = {t: now, mv: mv * 100, buy: buys / tot * 100, J: J * 100}; };
+  const mark = lvl => { if (now - (P[lvl]?.t ?? -1e9) >= PUMP_COOL) { P[lvl] = {t: now, mv: mv * 100, buy: buys / tot * 100, J: J * 100}; flagLog(st, lvl, a[7].p, now, P[lvl]); } };
   if (mv >= J) mark("early");
   if (mv >= PUMP_CONF * J && volAccelerating(st, now)) {
     let hi = 0; for (const h of st.hist) if (h.t >= now - 120 && h.p > hi) hi = h.p;
@@ -1055,6 +1107,7 @@ function paint() {
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
   if (activeTab === "meters") renderMeters();
   if (activeTab === "slow") renderSlow();
+  if (dirty.flags && activeTab === "flags") { dirty.flags = false; renderFlags(); }
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
 const METER_FLOW_S = 25, METER_MIN_TRADES = 5, METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
@@ -1249,6 +1302,36 @@ function slowRange(st, now, sec, lab) {
   const age = t => { const sec2 = Math.round(now - t); return sec2 < 90 ? sec2 + "s ago" : sec2 < 5400 ? Math.round(sec2 / 60) + " min ago" : (sec2 / 3600).toFixed(1) + " h ago"; };
   const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
   return `<span class="k">${lab}</span><span class="rng"><span>High $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> · ${age(hi.t)}</span><span>Low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> · ${age(lo.t)}</span></span>`;
+}
+function renderFlags() {
+  const el = $("#flagsBox"), L = FLAGS.slice().reverse();
+  const pct = x => (x >= 0 ? "+" : "") + x.toFixed(2) + "%", cl = x => x > 0 ? "up" : x < 0 ? "dn" : "";
+  const grp = (title, rows) => `<tr><td colspan="5" class="fl-h"><b>${title}</b> <span class="dim">· ${rows.length} flag${rows.length === 1 ? "" : "s"}</span></td></tr>` + FL_H.map((H, i) => {
+    const r = flStats(rows, i);
+    return r ? `<tr><td>${H / 60} min</td><td>${Math.round(r.up / r.n * 100)}%</td><td class="${cl(r.med)}">${pct(r.med)}</td><td>${Math.round(r.net / r.n * 100)}%</td><td class="${cl(r.netMed)}">${pct(r.netMed)}</td></tr>` : `<tr><td>${H / 60} min</td><td class="dim" colspan="4">no results yet</td></tr>`;
+  }).join("");
+  const E = FLAGS.filter(e => e.lvl === "early"), C = FLAGS.filter(e => e.lvl === "conf");
+  const bear = e => e.bl != null && e.bl <= CUE_ON;
+  const sum = FLAGS.length ? `<table class="fl-tbl"><tr><th>After</th><th>Up</th><th>Median</th><th>Net +</th><th>Net median</th></tr>
+    ${grp("Early", E)}${grp("Confirmed", C)}${grp("Building bearish", FLAGS.filter(bear))}${grp("Building not bearish", FLAGS.filter(e => e.bl != null && !bear(e)))}</table>
+    <p class="note">Up = share of flags with a higher price afterwards, and the median move. Net + = share still ahead after fees (buy as taker, sell as maker: ${flFee(FLAGS[FLAGS.length - 1].prod).toFixed(2)}%), and the median net move. "Building bearish" = the Building lean was −0.30 or lower when the flag fired.</p>` : "";
+  const rows = L.slice(0, 40).map(e => {
+    const f = i => e.r[i] ? `<td class="${cl(e.r[i] - e.p)}">${pct((e.r[i] / e.p - 1) * 100)}</td>` : `<td class="dim">${e.r[i] === false ? "gap" : "…"}</td>`;
+    const d = new Date(e.w);
+    return `<tr><td style="white-space:nowrap">${d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false})} <span class="dim">${d.toLocaleDateString([], {month: "numeric", day: "numeric"})}</span><br><b>${esc(e.prod.replace("bus:", "").replace("-USD", ""))}</b> ${e.lvl === "conf" ? "CONF" : "EARLY"}<br><span class="dim">+${e.mv.toFixed(2)}% · Bldg ${e.bl == null ? "–" : e.bl.toFixed(2)}</span></td>${f(0)}${f(1)}${f(2)}<td>${e.done || e.hi > e.p || e.lo < e.p ? `<span class="up">${pct((e.hi / e.p - 1) * 100)}</span><br><span class="dn">${pct((e.lo / e.p - 1) * 100)}</span>` : "…"}</td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="card"><h3 style="margin:0 0 6px">Flag log</h3>
+    <p class="note" style="margin:0 0 8px">Every Early and Confirmed flag is saved on this device with the price 1, 5 and 15 minutes later. It builds up only while this page is open, plus the 10 minutes it backfills on opening.</p>
+    ${sum || '<p class="dim">No flags logged yet. They appear here as soon as one fires.</p>'}</div>
+    ${FLAGS.length ? `<div class="card"><table class="fl-tbl"><tr><th>Flag</th><th>+1 m</th><th>+5 m</th><th>+15 m</th><th>best / worst</th></tr>${rows}</table>
+    <div class="btns"><button class="btn ghost" id="fl-copy">Copy CSV</button><button class="btn ghost" id="fl-clear">Clear log</button></div></div>` : ""}`;
+  const cp = $("#fl-copy"), cr = $("#fl-clear");
+  if (cp) cp.onclick = () => {
+    const head = "time_utc,coin,level,flag_pct,buy_pct,building_lean,price,p1m,p5m,p15m,best,worst\n";
+    const csv = head + FLAGS.map(e => [new Date(e.w).toISOString(), e.prod, e.lvl, e.mv, e.buy, e.bl ?? "", e.p, ...e.r.map(x => x || ""), e.hi, e.lo].join(",")).join("\n");
+    (navigator.clipboard ? navigator.clipboard.writeText(csv) : Promise.reject()).then(() => { cp.textContent = "Copied"; }, () => { cp.textContent = "Copy failed"; });
+  };
+  if (cr) cr.onclick = () => { if (confirm("Delete all " + FLAGS.length + " logged flags?")) { FLAGS = []; store.set(KEY.flags, FLAGS); renderFlags(); } };
 }
 function renderSlow() {
   const now = nowS(), mm = x => x >= 3600 ? (x / 3600).toFixed(1) + " h" : Math.round(x / 60) + " min";
@@ -1514,7 +1597,7 @@ function showTab(name) {
   activeTab = name;
   $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   $$(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + name));
-  dirty.strip = dirty.charts = dirty.log = dirty.trade = true; paint(); window.scrollTo(0, 0);
+  dirty.strip = dirty.charts = dirty.log = dirty.trade = dirty.flags = true; paint(); window.scrollTo(0, 0);
 }
 $$("nav button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
 const setSigUI = () => { $("#sigKinds").style.display = sigOnly ? "flex" : "none"; };
