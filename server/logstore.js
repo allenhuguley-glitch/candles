@@ -13,7 +13,8 @@ const fs = require("fs"), path = require("path"), os = require("os"), {execFile}
 const FLAG_HEAD_V1 = "time_utc,prod,flag,price,move_pct,buy_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct";
 const FLAG_HEAD_V2 = FLAG_HEAD_V1 + ",rules";
 // btc_chg_*_pct = Bitcoin's own move over the same 1/5/15 minutes after the flag (coin move minus this = the move beyond Bitcoin)
-const FLAG_HEAD = FLAG_HEAD_V2 + ",btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
+const FLAG_HEAD_V3 = FLAG_HEAD_V2 + ",btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
+const FLAG_HEAD = FLAG_HEAD_V3 + ",bid,ask,spread_pct";            // best bid, best ask and the spread when the flag fired
 const TRADE_HEAD_V1 = "lane,prod,flag,entry_utc,entry_price,exit_utc,exit_price,reason,qty,held_s,fee_in,fee_out,gross_pct,net_usd,net_pct,mfe_pct,mae_pct,building,btc_building,lane_cash";
 const TRADE_HEAD_V2 = TRADE_HEAD_V1 + ",rules";
 const TRADE_HEAD = TRADE_HEAD_V2 + ",btc_chg_pct";                  // btc_chg_pct = Bitcoin's move between this trade's entry and exit
@@ -32,9 +33,11 @@ const MIN_HEAD = "time_utc,prod,open,high,low,close,trades,buy_pct,fast,building
 const iso = sec => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, "Z");
 const num = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : String(+(+x).toPrecision(d || 10));
 const fix = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : (+x).toFixed(d);
-const NEAR_HEAD = "time_utc,prod,near,why,price,move_pct,bar_pct,buy_pct,vol_ratio,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
+const NEAR_HEAD_V1 = "time_utc,prod,near,why,price,move_pct,bar_pct,buy_pct,vol_ratio,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
+const NEAR_HEAD = NEAR_HEAD_V1 + ",bid,ask,spread_pct";
+const SPREAD_HEAD = "time_utc,prod,spread_avg_pct,spread_max_pct,bid,ask,quotes";   // spreads-YYYY-MM-DD.csv: one row per coin per minute with trades
 const MOVE_HEAD = "time_utc,prod,dir,price,move_pct,from_price,since_s,trades_5m,flag,flag_s,building,fast,btc_5m_pct,btc_15m_pct,btc_building,spread_pct,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
-const LOG_FILE = /^(missed-moves\.csv|near-misses\.csv|flags\.csv|paper-trades\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|rules-history\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
+const LOG_FILE = /^(spreads-\d{4}-\d{2}-\d{2}\.csv|missed-moves\.csv|near-misses\.csv|flags\.csv|paper-trades\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|rules-history\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
 const expand = p => p.replace(/^~(?=$|\/)/, os.homedir());
 
 function git(dir, args, opts = {}) {
@@ -81,8 +84,8 @@ function createStore(cfg, log) {
   };
   // Older files have a shorter header: give them the current header and pad their rows, so old and new rows line up
   // (rows made before a column existed keep that cell empty).
-  const UPGRADES = {"flags-open.csv": [OPEN_HEAD_V1, OPEN_HEAD_V2, OPEN_HEAD_V3], "flags.csv": [FLAG_HEAD_V1, FLAG_HEAD_V2], "paper-trades.csv": [TRADE_HEAD_V1, TRADE_HEAD_V2], "signals.csv": [SIGNAL_HEAD_V1]};
-  const NEWEST = {"flags-open.csv": OPEN_HEAD, "flags.csv": FLAG_HEAD, "paper-trades.csv": TRADE_HEAD, "signals.csv": SIGNAL_HEAD};
+  const UPGRADES = {"flags-open.csv": [OPEN_HEAD_V1, OPEN_HEAD_V2, OPEN_HEAD_V3], "flags.csv": [FLAG_HEAD_V1, FLAG_HEAD_V2, FLAG_HEAD_V3], "near-misses.csv": [NEAR_HEAD_V1], "paper-trades.csv": [TRADE_HEAD_V1, TRADE_HEAD_V2], "signals.csv": [SIGNAL_HEAD_V1]};
+  const NEWEST = {"flags-open.csv": OPEN_HEAD, "flags.csv": FLAG_HEAD, "near-misses.csv": NEAR_HEAD, "paper-trades.csv": TRADE_HEAD, "signals.csv": SIGNAL_HEAD};
   for (const [name, olds] of Object.entries(UPGRADES)) {
     try {
       const fp = path.join(dir, name), lines = fs.readFileSync(fp, "utf8").split("\n");
@@ -95,12 +98,13 @@ function createStore(cfg, log) {
   }
   const RULES = String(cfg.rulesSet || "");
 
+  const spreadOf = (bid, ask) => (bid > 0 && ask > 0 ? fix((ask / bid - 1) * 100, 3) : "");
   function appendFlag(e) {
     const f = ensureHead("flags.csv", FLAG_HEAD), c = e.btc || {};
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
     uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
-      num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2)].join(",") + "\n");
+      num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2), num(e.bid), num(e.ask), spreadOf(e.bid, e.ask)].join(",") + "\n");
     dirtyFiles = true;
   }
   function appendNear(e) {                                 // a window that nearly was a flag (80% of every threshold); same outcome columns as flags.csv, never traded
@@ -108,7 +112,7 @@ function createStore(cfg, log) {
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
     uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, e.why, num(e.p), fix(e.mv, 2), fix(e.bar, 2), e.buy, fix(e.vr, 2), fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
-      num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2)].join(",") + "\n");
+      num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2), num(e.bid), num(e.ask), spreadOf(e.bid, e.ask)].join(",") + "\n");
     dirtyFiles = true;
   }
   function appendMove(e) {                                 // a 2% move inside 5 minutes, flagged or not; never traded
@@ -170,7 +174,14 @@ function createStore(cfg, log) {
     return {rows, idx};
   }
   const minuteIdx = {};
+  function appendSpread(r) {                                // one row per coin per minute: mean and widest spread seen with a trade, and the last bid and ask
+    if (!r.spr) return;
+    const f = ensureHead(`spreads-${iso(r.m).slice(0, 10)}.csv`, SPREAD_HEAD);
+    uniq(2)(f, [iso(r.m), r.prod, fix(r.spr.avg, 3), fix(r.spr.max, 3), num(r.spr.bid), num(r.spr.ask), r.spr.n].join(",") + "\n");
+    dirtyFiles = true;
+  }
   function appendMinute(r) {
+    appendSpread(r);
     const day = iso(r.m).slice(0, 10), name = `minute-${day}.csv`, f = ensureHead(name, MIN_HEAD);
     const row = [iso(r.m), r.prod, num(r.o), num(r.h), num(r.l), num(r.c), r.n, fix(r.buyPct, 1), fix(r.fast, 2), fix(r.build, 2)].join(",");
     const m = minuteIdx[name] || (minuteIdx[name] = dedupeMinuteFile(f) || {rows: [], idx: new Map()}), k = iso(r.m) + "|" + r.prod;
