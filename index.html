@@ -11,6 +11,7 @@
 <meta name="theme-color" content="#0b0e11">
 <meta name="color-scheme" content="dark light">
 <style>
+:root{--ts:1.2}
 /* =====================================================================
    Coin Candles Paper - one self-contained file. No server, no libraries.
    Live Coinbase AND Binance.US prices (public feeds) + candles + signals
@@ -18,57 +19,57 @@
    ===================================================================== */
 :root{
   --bg:#0b0e11; --card:#151a21; --card2:#1c232c; --line:#2a323d;
-  --text:#e8edf2; --dim:#8b97a6; --up:#2ecc71; --dn:#ff5c5c; --amber:#f5b942; --cyan:#4fd1e8; --accent:#5b8def;
+  --text:#e8edf2; --dim:#a9b4c1; --up:#2ecc71; --dn:#ff5c5c; --amber:#f5b942; --cyan:#4fd1e8; --accent:#5b8def;
   --upbg:rgba(46,204,113,.16); --dnbg:rgba(255,92,92,.16);
 }
 @media (prefers-color-scheme: light){
   :root:not([data-theme="dark"]){
     --bg:#f3f5f8; --card:#ffffff; --card2:#eef1f5; --line:#d6dce4;
-    --text:#14181d; --dim:#5d6877; --up:#12a150; --dn:#d93636; --amber:#b9770e; --cyan:#0a8aa0; --accent:#2c5fd8;
+    --text:#14181d; --dim:#465160; --up:#12a150; --dn:#d93636; --amber:#b9770e; --cyan:#0a8aa0; --accent:#2c5fd8;
     --upbg:rgba(18,161,80,.12); --dnbg:rgba(217,54,54,.12);
   }
 }
 :root[data-theme="light"]{
   --bg:#f3f5f8; --card:#ffffff; --card2:#eef1f5; --line:#d6dce4;
-  --text:#14181d; --dim:#5d6877; --up:#12a150; --dn:#d93636; --amber:#b9770e; --cyan:#0a8aa0; --accent:#2c5fd8;
+  --text:#14181d; --dim:#465160; --up:#12a150; --dn:#d93636; --amber:#b9770e; --cyan:#0a8aa0; --accent:#2c5fd8;
   --upbg:rgba(18,161,80,.12); --dnbg:rgba(217,54,54,.12);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--text);
-  font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Helvetica,Arial,sans-serif;
+  font:calc(15px*var(--ts))/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,Helvetica,Arial,sans-serif;
   -webkit-text-size-adjust:100%;overscroll-behavior-y:none}
 body{min-height:100vh;min-height:100dvh;padding-top:env(safe-area-inset-top);
-  padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  padding-bottom:calc(78px + env(safe-area-inset-bottom))}
 [hidden]{display:none!important}
 .mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
 .up{color:var(--up)} .dn{color:var(--dn)} .dim{color:var(--dim)} .amber{color:var(--amber)} .cyan{color:var(--cyan)}
 
 header{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 16px 8px;
   display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-header h1{font-size:17px;margin:0;font-weight:650;flex:1}
+header h1{font-size:calc(17px*var(--ts));margin:0;font-weight:650;flex:1}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--dim);flex:none;display:inline-block}
 .dot.ok{background:var(--up)} .dot.wait{background:var(--amber)} .dot.bad{background:var(--dn)} .dot.idle{background:var(--dim);opacity:.4}
-.dots{display:flex;align-items:center;gap:10px;font-size:10px;color:var(--dim)}
+.dots{display:flex;align-items:center;gap:10px;font-size:calc(10px*var(--ts));color:var(--dim)}
 .dots span.lbl{display:inline-flex;align-items:center;gap:4px}
 .iconbtn{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:10px;
-  min-width:44px;min-height:44px;font-size:20px}
+  min-width:44px;min-height:44px;font-size:calc(20px*var(--ts))}
 #strip{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
 #strip::-webkit-scrollbar{display:none}
 .chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:128px}
-.chip .n{font-size:12px;color:var(--dim)} .chip .p{font-size:16px;font-weight:600}
-.tag{font-size:10px;font-weight:700;letter-spacing:.05em;border-radius:6px;padding:1px 5px;background:var(--amber);color:#2a1d00;vertical-align:middle}
+.chip .n{font-size:calc(12px*var(--ts));color:var(--dim)} .chip .p{font-size:calc(16px*var(--ts));font-weight:600}
+.tag{font-size:calc(10px*var(--ts));font-weight:700;letter-spacing:.05em;border-radius:6px;padding:1px 5px;background:var(--amber);color:#2a1d00;vertical-align:middle}
 main{padding:8px 16px 16px}
 .tab{display:none} .tab.active{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
-.card h2{margin:0 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.card h2{margin:0 0 8px;font-size:calc(13px*var(--ts));letter-spacing:.04em;text-transform:uppercase;color:var(--dim);font-weight:600}
 .chead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.chead{row-gap:0} .chead b{font-size:16px} .chead .px{font-size:20px;font-weight:650} .chead .meta{flex-basis:100%;color:var(--dim);font-size:11px;margin-top:-2px}
-.ohlc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:12px;color:var(--dim);margin:4px 0 6px}
+.chead{row-gap:0} .chead b{font-size:calc(16px*var(--ts))} .chead .px{font-size:calc(20px*var(--ts));font-weight:650} .chead .meta{flex-basis:100%;color:var(--dim);font-size:calc(11px*var(--ts));margin-top:-2px}
+.ohlc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:calc(12px*var(--ts));color:var(--dim);margin:4px 0 6px}
 .ohlc span{display:flex;flex-direction:column;min-width:0}
-.ohlc span i{font-style:normal;font-size:10px;letter-spacing:.06em}
+.ohlc span i{font-style:normal;font-size:calc(10px*var(--ts));letter-spacing:.06em}
 .ohlc span b{color:var(--text);font-weight:600;white-space:nowrap}
 .ohlc .none{grid-column:1/-1;display:block}
-.cost{font-size:11px;color:var(--dim);margin:0 0 8px;line-height:1.55}
+.cost{font-size:calc(11px*var(--ts));color:var(--dim);margin:0 0 8px;line-height:1.55}
 .cost b{color:var(--text);font-weight:600} .cost .good{color:var(--up);font-weight:600}
 canvas{width:100%;height:210px;display:block;touch-action:pan-y}
 canvas.ind{display:none;margin-top:8px}
@@ -77,88 +78,95 @@ canvas.ind{display:none;margin-top:8px}
 /* log */
 .row{display:flex;gap:8px;margin:8px 0}
 .seg{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--text);
-  border-radius:12px;font-size:15px}
+  border-radius:12px;font-size:calc(15px*var(--ts))}
 .seg.on{background:var(--accent);border-color:var(--accent);color:#fff}
-#coinFilter .seg,#sigKinds .seg{background:transparent;color:var(--dim);min-height:36px;font-size:14px;padding:0 6px}
+#coinFilter .seg,#sigKinds .seg{background:transparent;color:var(--dim);min-height:44px;font-size:calc(14px*var(--ts));padding:0 6px}
 #coinFilter .seg.on,#sigKinds .seg.on{background:transparent;border-color:var(--accent);color:var(--accent)}
 .seg2{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:10px}
-.seg2 button{flex:1;min-height:44px;background:var(--card2);border:0;color:var(--dim);font-size:15px;font-weight:600}
+.seg2 button{flex:1;min-height:44px;background:var(--card2);border:0;color:var(--dim);font-size:calc(15px*var(--ts));font-weight:600}
 .seg2 button.on{background:var(--accent);color:#fff}
 .line{border-bottom:1px solid var(--line);padding:8px 2px}
-.l1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:14px}
-.l1 .t{color:var(--dim);font-size:12px} .l1 .pr{font-weight:650}
-.l2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--dim)}
-.pill{border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600;border:1px solid var(--line);color:var(--dim)}
+.l1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:calc(14px*var(--ts))}
+.l1 .t{color:var(--dim);font-size:calc(12px*var(--ts))} .l1 .pr{font-weight:650}
+.l2{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--ts));color:var(--dim)}
+.pill{border-radius:999px;padding:2px 8px;font-size:calc(12px*var(--ts));font-weight:600;border:1px solid var(--line);color:var(--dim)}
 .pill.bs{background:var(--up);color:#06210f;border-color:var(--up)} .pill.b{color:var(--up);border-color:var(--up)}
 .pill.ss{background:var(--dn);color:#2b0606;border-color:var(--dn)} .pill.s{color:var(--dn);border-color:var(--dn)}
-.sig{border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}
+.sig{border-radius:8px;padding:2px 8px;font-size:calc(12px*var(--ts));font-weight:700}
 .sig.g{background:var(--upbg);color:var(--up)} .sig.r{background:var(--dnbg);color:var(--dn)}
 .sig.a{background:rgba(245,185,66,.16);color:var(--amber)} .sig.c{background:rgba(79,209,232,.14);color:var(--cyan)}
-.sig{font-size:13px;padding:3px 10px}
+.sig{font-size:calc(13px*var(--ts));padding:3px 10px}
 .sig.gs{background:var(--up);color:#06210f} .sig.rs{background:var(--dn);color:#fff} .sig.cs{background:var(--cyan);color:#04222a}
 .line{border-left:4px solid transparent;padding:10px 6px 10px 10px} .line.lb{border-left-color:var(--up)} .line.ls{border-left-color:var(--dn)}
-.l1{font-size:16px} .l1 .pr{font-size:17px} .l2{font-size:13px;gap:8px}
-.ver{font-size:11px;font-weight:600;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 5px;vertical-align:middle}
-#board,#meters{display:grid;gap:10px;margin:2px 0 12px}
+.l1{font-size:calc(16px*var(--ts))} .l1 .pr{font-size:calc(17px*var(--ts))} .l2{font-size:calc(13px*var(--ts));gap:8px}
+.ver{font-size:calc(11px*var(--ts));font-weight:600;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 5px;vertical-align:middle}
+#board,#meters,#slowMeters{display:grid;gap:10px;margin:2px 0 12px}
 .mcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
 .mcard.st-up{border-left-color:var(--up)} .mcard.st-dn{border-left-color:var(--dn)}
-.mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:8px}
+.mrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;margin-top:8px}
 .mrow .mtr{width:100%;max-width:96px;height:auto}
-.mrow .mn{font-size:12px;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
-.mrow .mv{font-size:14px;font-weight:700} .mrow .mw{font-size:11px;color:var(--dim)}
-.mpump{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:13px}
-.mpump .k{width:64px;color:var(--dim);font-size:12px;letter-spacing:.05em;text-transform:uppercase;flex:none}
-.mrow .mwin{font-size:10px;color:var(--dim);opacity:.8}
+.mrow .mn{font-size:calc(13px*var(--ts));color:var(--dim);letter-spacing:.02em;text-transform:uppercase}
+.mrow .mv{font-size:calc(17px*var(--ts));font-weight:700} .mrow .mw{font-size:calc(14px*var(--ts));color:var(--dim)}
+.mpump{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:calc(15px*var(--ts))}
+.mpump .k{width:calc(64px*var(--ts));color:var(--dim);font-size:calc(14px*var(--ts));letter-spacing:.05em;text-transform:uppercase;flex:none}
+.adphead{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);text-align:center;font-size:calc(14px*var(--ts));color:var(--dim)}
+.mrow.adp{margin-top:2px}
+.mrow .mwin{font-size:calc(13px*var(--ts));color:var(--dim)}
 .chip.hot{border-color:var(--up);box-shadow:0 0 0 1px var(--up)}
-.mcmp{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-size:13px}
+.mcmp{display:flex;flex-direction:column;gap:3px;margin-top:10px;font-size:calc(15px*var(--ts))}
+.mrow>div{min-width:0}
+.mpump .badge{white-space:normal;max-width:100%}
+.mpump.rg{display:block}
+.mpump.rg .k{display:block;width:auto;margin-bottom:2px}
+.mpump .rng{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .mcmp .vd{font-weight:700;margin-bottom:2px}
 .bcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
 .bcard.st-sell{border-left-color:var(--dn);background:linear-gradient(0deg,var(--card),var(--dnbg))}
 .bcard.st-buy{border-left-color:var(--up);background:linear-gradient(0deg,var(--card),var(--upbg))}
 .bcard.st-heavy{border-left-color:var(--cyan)}
 .bh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.bh b{font-size:17px} .bh .bp{font-size:17px;font-weight:650}
-.bstate{margin-left:auto;font-size:13px;font-weight:800;letter-spacing:.04em;border-radius:8px;padding:3px 10px;background:var(--card2);color:var(--dim)}
+.bh b{font-size:calc(17px*var(--ts))} .bh .bp{font-size:calc(17px*var(--ts));font-weight:650}
+.bstate{margin-left:auto;font-size:calc(13px*var(--ts));font-weight:800;letter-spacing:.04em;border-radius:8px;padding:3px 10px;background:var(--card2);color:var(--dim)}
 .bstate.sell{background:var(--dn);color:#fff} .bstate.buy{background:var(--up);color:#06210f} .bstate.heavy{background:var(--cyan);color:#04222a}
-.brow{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:14px}
+.brow{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:calc(14px*var(--ts))}
 .brow .mtr{width:44px;height:24px;flex:none} .brow .spk{flex:1;min-width:0;height:24px}
-.brow .k{width:64px;color:var(--dim);font-size:12px;letter-spacing:.05em;text-transform:uppercase;flex:none}
-.badge{border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700;background:var(--card2);color:var(--dim);white-space:nowrap}
+.brow .k{width:calc(64px*var(--ts));color:var(--dim);font-size:calc(12px*var(--ts));letter-spacing:.05em;text-transform:uppercase;flex:none}
+.badge{border-radius:8px;padding:3px 9px;font-size:calc(13px*var(--ts));font-weight:700;background:var(--card2);color:var(--dim);white-space:nowrap}
 .badge.up{background:var(--upbg);color:var(--up)} .badge.dn{background:var(--dnbg);color:var(--dn)} .badge.hot{background:var(--cyan);color:#04222a}
 .pbar{flex:1;height:12px;border-radius:6px;overflow:hidden;display:flex;background:var(--card2);min-width:60px}
 .pbar i{display:block;height:100%} .pbar .b{background:var(--up)} .pbar .s{background:var(--dn)}
 
 /* trade */
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label.f{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+label.f{display:block;font-size:calc(12px*var(--ts));color:var(--dim);margin-bottom:4px}
 input,select{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card2);
-  color:var(--text);padding:0 12px;font-size:16px;font-family:inherit}
+  color:var(--text);padding:0 12px;font-size:calc(16px*var(--ts));font-family:inherit}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.btn{min-height:52px;border-radius:14px;border:0;font-size:17px;font-weight:700;color:#fff}
+.btn{min-height:52px;border-radius:14px;border:0;font-size:calc(17px*var(--ts));font-weight:700;color:#fff}
 .btn.buy{background:var(--up);color:#052713} .btn.sell{background:var(--dn);color:#2b0606}
-.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);font-size:15px;font-weight:600}
+.btn.ghost{background:var(--card2);color:var(--text);border:1px solid var(--line);font-size:calc(15px*var(--ts));font-weight:600}
 .btn:disabled{opacity:.5}
-.msg{white-space:pre-line;font-size:13px;margin-top:10px;min-height:20px;word-break:break-word}
+.msg{white-space:pre-line;font-size:calc(13px*var(--ts));margin-top:10px;min-height:20px;word-break:break-word}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .stat{background:var(--card2);border-radius:12px;padding:10px}
-.stat .k{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
-.stat .v{font-size:19px;font-weight:700;margin-top:2px}
+.stat .k{font-size:calc(11px*var(--ts));color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.stat .v{font-size:calc(19px*var(--ts));font-weight:700;margin-top:2px}
 .pos{border-top:1px solid var(--line);padding:10px 0}
 .pos:first-child{border-top:0}
 .pos .a{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.pos .s{letter-spacing:1px;font-size:15px;margin-top:2px;overflow:hidden;white-space:nowrap}
-.ord{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+.pos .s{letter-spacing:1px;font-size:calc(15px*var(--ts));margin-top:2px;overflow:hidden;white-space:nowrap}
+.ord{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:calc(13px*var(--ts))}
 .ord:first-child{border-top:0}
-.ord .w{min-width:0} .ord .w .d{color:var(--dim);font-size:12px}
-.ord button{min-height:40px;min-width:72px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:14px;font-weight:600}
+.ord .w{min-width:0} .ord .w .d{color:var(--dim);font-size:calc(12px*var(--ts))}
+.ord button{min-height:40px;min-width:72px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:calc(14px*var(--ts));font-weight:600}
 details summary{min-height:44px;display:flex;align-items:center;color:var(--dim);cursor:pointer}
-.h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:calc(13px*var(--ts))}
 
 /* tab bar */
 nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--card);
   border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;min-height:56px;background:none;border:0;color:var(--dim);font-size:12px;font-weight:600}
-nav button span{display:block;font-size:20px;line-height:1.1}
+nav button{flex:1;min-height:64px;background:none;border:0;color:var(--dim);font-size:calc(12px*var(--ts));font-weight:600}
+nav button span{display:block;font-size:calc(20px*var(--ts));line-height:1.1}
 nav button.on{color:var(--accent)}
 
 /* settings sheet */
@@ -167,10 +175,10 @@ nav button.on{color:var(--accent)}
 #sheet .in{background:var(--card);width:100%;max-height:90dvh;overflow:auto;border-radius:18px 18px 0 0;
   padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
 #sheet h3{margin:0 0 12px}
-#sheet h4{margin:14px 0 8px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+#sheet h4{margin:14px 0 8px;font-size:calc(12px*var(--ts));letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 #sheet .fld{margin-bottom:12px}
-.note{font-size:12px;color:var(--dim);margin-top:8px}
-.banner{background:rgba(245,185,66,.16);color:var(--amber);border-radius:10px;padding:8px 10px;font-size:12px;margin:8px 0;display:none}
+.note{font-size:calc(12px*var(--ts));color:var(--dim);margin-top:8px}
+.banner{background:rgba(245,185,66,.16);color:var(--amber);border-radius:10px;padding:8px 10px;font-size:calc(12px*var(--ts));margin:8px 0;display:none}
 .banner.show{display:block}
 </style>
 </head>
@@ -192,6 +200,8 @@ nav button.on{color:var(--accent)}
   <section id="tab-charts" class="tab active"></section>
 
   <section id="tab-meters" class="tab"><div id="meters"></div></section>
+
+  <section id="tab-slow" class="tab"><div id="slowMeters"></div></section>
 
   <section id="tab-log" class="tab">
     <div id="board"></div>
@@ -256,6 +266,7 @@ nav button.on{color:var(--accent)}
   <button data-tab="charts" class="on"><span>📈</span>Charts</button>
   <button data-tab="log"><span>🧾</span>Ticker</button>
   <button data-tab="meters"><span>🧭</span>Meters</button>
+  <button data-tab="slow"><span>⏳</span>Slow</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
 
@@ -289,6 +300,8 @@ nav button.on{color:var(--accent)}
   <div class="grid2">
     <div class="fld"><label class="f" for="s-fit">Chart scale</label>
       <select id="s-fit"><option value="recent">Zoom: last 3</option><option value="all">Fit all</option></select></div>
+    <div class="fld"><label class="f" for="s-text">Text size</label>
+      <select id="s-text"><option value="normal">Normal</option><option value="large">Large</option><option value="xl">Extra large</option></select></div>
     <div class="fld"><label class="f" for="s-theme">Theme</label>
       <select id="s-theme"><option value="auto">Match phone</option><option value="dark">Dark</option><option value="light">Light</option></select></div>
   </div>
@@ -318,10 +331,14 @@ const BN_INT  = {60: "1m", 300: "5m", 900: "15m", 3600: "1h", 21600: "6h", 86400
 const KEY     = {settings: "cc.settings.v1", trades: "cc.trades.v1", orders: "cc.orders.v1"};
 const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}};
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
-                  fit: "recent", theme: "auto", keepAwake: false,
+                  fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.1.3", APP_DATE = "2026-12-01";
-const APP_NOTES = ["2.1.3: Meters tab: Pump (fast) and Build (slow) meters size their window to each coin's trade speed and show it; \"too quiet\" instead of a guess; 5-minute high/low readout; top chip highlights a pump flag on any coin",
+const APP_VERSION = "2.2.3", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.2.3: Bigger text: Text size setting (Normal / Large / Extra large, default Large) scales the whole app; Meters and Slow pages use larger base sizes, shorter window labels, two-line high/low, higher-contrast dim text and taller tab and chip buttons",
+                   "2.2.2: Meters tab: adaptive Fast and Building needles shown under the fixed ones for side-by-side comparison (testing)",
+                   "2.2.1: Meters tab back to the 2.1.2 fixed windows: Fast 15s, Medium 25s, Building 90s (the adaptive Pump/Build windows from 2.1.3 are removed)",
+                   "2.2.0: New Slow tab: 5 min / 15 min / 1 hour lean meters with 15 min and 1 hour high/low, for slower movements. Meters tab renamed Fast / Medium / Building",
+                   "2.1.3: Meters tab: Pump (fast) and Build (slow) meters size their window to each coin's trade speed and show it; \"too quiet\" instead of a guess; 5-minute high/low readout; top chip highlights a pump flag on any coin",
                    "2.1.2: Pump flags (Early / Confirmed) on the Meters page and Ticker board badge: 8-trade buy burst scaled to each coin's volatility; Confirmed adds heavy volume + new 2-minute high",
                    "2.1.1: Fast meter now 15s flow / 30s move (was 10s / 20s): needle flips up to ~45% less often",
                    "2.1.0: New Meters tab: Fast (15s), Medium (25s) and Slow (90s) lean meters per coin, compared against each other with an agree/reversal verdict",
@@ -520,6 +537,10 @@ function updateState(st, tk, now) {
   (st.hist || (st.hist = [])).push({t: now, p: tk.price}); while (st.hist.length && st.hist[0].t < now - 200) st.hist.shift();
   const q5 = st.p5 || (st.p5 = []);      // 5s price samples (30 min) for per-coin typical-move scaling and the 5-minute high/low
   if (!q5.length || now - q5[q5.length - 1].t >= 5) { q5.push({t: now, p: tk.price}); while (q5[0].t < now - 1900) q5.shift(); }
+  { const bk = st.b10 || (st.b10 = []), t0 = Math.floor(now / 10) * 10, lb = bk[bk.length - 1];      // 10s buckets for the Slow tab (3h)
+    if (!lb || lb.t0 !== t0) { bk.push({t0, o: tk.price, c: tk.price, h: tk.price, l: tk.price, buy: 0, tot: 0, n: 0}); while (bk[0].t0 < now - 10800) bk.shift(); }
+    const b = bk[bk.length - 1]; b.c = tk.price; if (tk.price > b.h) b.h = tk.price; if (tk.price < b.l) b.l = tk.price;
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) { const d = tk.size * tk.price; b.tot += d; b.n++; if (tk.side === "buy") b.buy += d; } }
   if (tk.size > 0) st.flow.push({t: now, size: tk.size, side: tk.side});
   if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) {      // longer tape for the Meters page
     (st.tape || (st.tape = [])).push({t: now, size: tk.size, side: tk.side, p: tk.price});
@@ -954,6 +975,7 @@ function paint() {
   if (dirty.board && activeTab === "log") { dirty.board = false; renderBoard(); }
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
   if (activeTab === "meters") renderMeters();
+  if (activeTab === "slow") renderSlow();
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
 const METER_FLOW_S = 25, METER_MIN_TRADES = 5, METER_TAU = 8, SPARK_S = 90, SPARK_N = 45;
@@ -988,20 +1010,35 @@ function sparkSvg(st, now) {
   return `<svg class="spk" viewBox="0 0 90 16" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--${c})" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
 }
 // Meters page: the same lean score at three horizons, compared side by side. Medium is exactly the board-card meter.
-// Meters page: Pump (fast) and Build (slow) size their window to the coin's trade speed: the span of the last N trades,
-// kept between wmin and wmax seconds. Busy coins get short windows, slow coins stretch up to wmax. Medium stays the fixed
-// 25s board-card meter. Move scores are scaled to the coin's own typical move over the same window.
-const HORIZONS = [{k: "fast", name: "Pump", ad: {N: 12, wmin: 3, wmax: 30, tauMin: 6}},
-                  {k: "mid", name: "Medium"},
-                  {k: "slow", name: "Build", ad: {N: 120, wmin: 40, wmax: 300, tauMin: 10}}];
+// Meters page: the same lean score at three fixed horizons, compared side by side. Medium is exactly the board-card meter.
+const HORIZONS = [{k: "fast", name: "Fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4},
+                  {k: "mid", name: "Medium", flowS: METER_FLOW_S, moveS: TREND_S},
+                  {k: "slow", name: "Building", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20}];
+function leanAt(st, now, H) {
+  if (H.k === "mid") return meterScore(st, now);
+  const parts = [], tape = st.tape || [], cut = now - H.flowS;
+  let tot = 0, buys = 0, n = 0;
+  for (let i = tape.length - 1; i >= 0 && tape[i].t >= cut; i--) { n++; tot += tape[i].size; if (tape[i].side === "buy") buys += tape[i].size; }
+  if (n >= H.minN && tot > 0) parts.push((buys / tot - 0.5) * 2);
+  const h = st.hist || [], old = h.find(x => x.t >= now - H.moveS), last = h[h.length - 1];
+  if (old && last && last.t - old.t >= H.minSpan) parts.push(Math.max(-1, Math.min(1, (last.p / old.p - 1) * 100 / (MOVE_PCT * 3 * Math.sqrt(H.moveS / 60)))));
+  if (!parts.length) return null;
+  const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.lean || (st.lean = {}))[H.k], dt = m ? now - m.t : 0;
+  st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / H.tau)) : raw, t: now};
+  return st.lean[H.k].v;
+}
+const leanWord = v => v == null ? "warming up" : Math.abs(v) < 0.15 ? "balanced" : (v > 0 ? "buy" : "sell") + (Math.abs(v) >= 0.5 ? " strong" : " lean");
+// Adaptive meters (testing, shown under the fixed ones): the window is the span of the last N trades, kept between wmin and wmax
+// seconds, so busy coins get short windows and slow coins stretch. Move scores are scaled to the coin's own typical move.
+const ADAPT = [{k: "afast", name: "Fast", ad: {N: 12, wmin: 3, wmax: 30, tauMin: 6}},
+               {k: "abuild", name: "Building", ad: {N: 120, wmin: 40, wmax: 300, tauMin: 10}}];
 function typMove(st, lagS) {
   const q = st.p5 || [], lag = Math.max(1, Math.round(lagS / 5)), vals = [];
   for (let i = q.length - 1; i >= lag; i -= 2) vals.push(Math.abs(q[i].p / q[i - lag].p - 1));
   return vals.length >= 30 ? median(vals) : 0;
 }
-function leanAt(st, now, H) {
-  if (H.k === "mid") return meterScore(st, now);
-  const A = H.ad, tape = st.tape || [], info = (st.leanInfo || (st.leanInfo = {}));
+function adaptAt(st, now, H) {
+  const A = H.ad, tape = st.tape || [], info = (st.aInfo || (st.aInfo = {}));
   if (tape.length < 3) { info[H.k] = {quiet: true, w: A.wmax, n: tape.length}; return null; }
   const span = now - tape[Math.max(tape.length - A.N, 0)].t, w = Math.min(Math.max(span, A.wmin), A.wmax), cut = now - w;
   let a = tape.length; while (a > 0 && tape[a - 1].t >= cut) a--;
@@ -1012,13 +1049,16 @@ function leanAt(st, now, H) {
   if (n < 3 || !(tot > 0)) { info[H.k].quiet = true; return null; }      // too few trades: show "too quiet", never a guess
   const parts = [(buys / tot - 0.5) * 2], typ = typMove(st, w);
   if (typ > 0) parts.push(Math.max(-1, Math.min(1, (tape[tape.length - 1].p / tape[Math.max(a - 1, 0)].p - 1) / (typ * 3))));
-  const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.lean || (st.lean = {}))[H.k], dt = m ? now - m.t : 0;
-  st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / Math.max(A.tauMin, w / 4))) : raw, t: now};
-  return st.lean[H.k].v;
+  const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.alean || (st.alean = {}))[H.k], dt = m ? now - m.t : 0;
+  st.alean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / Math.max(A.tauMin, w / 4))) : raw, t: now};
+  return st.alean[H.k].v;
 }
-const leanWord = v => v == null ? "warming up" : Math.abs(v) < 0.15 ? "balanced" : (v > 0 ? "buy" : "sell") + (Math.abs(v) >= 0.5 ? " strong" : " lean");
+function adaptCell(st, H, x) {
+  const i = st.aInfo && st.aInfo[H.k], quiet = i && i.quiet, win = i ? `${i.w < 10 ? i.w.toFixed(1) : Math.round(i.w)} s` : "…";
+  return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${quiet ? "too quiet" : leanWord(x)}</div><div class="mwin">${win}</div></div>`;
+}
 function cmpLine(a, b, an, bn) {
-  if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: not enough data yet</div>`;
+  if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: warming up…</div>`;
   const d = a - b;
   return Math.abs(d) < 0.15 ? `<div class="dim">${an} in line with ${bn}</div>`
     : `<div class="${d > 0 ? "up" : "dn"}">${an} ${d > 0 ? "above" : "below"} ${bn} · turning ${d > 0 ? "up" : "down"} (${d > 0 ? "+" : ""}${d.toFixed(2)})</div>`;
@@ -1037,28 +1077,87 @@ function rangeHtml(st, now) {      // where price sits against its last 5 minute
   if (px < lo.p) lo = {t: now, p: px};
   const age = t => { const sec = Math.round(now - t); return sec < 90 ? sec + "s ago" : (sec / 60).toFixed(1) + " min ago"; };
   const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
-  return `<span class="k">5 min</span><span class="dim mono">high $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${fh.toFixed(2)}%</span> (${age(hi.t)}) · low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> (${age(lo.t)})</span>`;
+  return `<span class="k">5 min</span><span class="rng"><span>High $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> · ${age(hi.t)}</span><span>Low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> · ${age(lo.t)}</span></span>`;
 }
 function renderMeters() {
   const now = nowS();
   $("#meters").innerHTML = cfg.products.map(p => {
     const st = S[p]; if (!st) return "";
-    const v = HORIZONS.map(H => leanAt(st, now, H)), [f, m, sl] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
+    const av = ADAPT.map(H => adaptAt(st, now, H)), v = HORIZONS.map(H => leanAt(st, now, H)), [f, m, sl] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
     let verdict, vc = "";
     if (v.every(x => x != null) && sg(f) && sg(f) === sg(m) && sg(m) === sg(sl)) { verdict = `All three agree: ${sg(f) > 0 ? "buying" : "selling"}`; vc = sg(f) > 0 ? "up" : "dn"; }
-    else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Pump and Build disagree: possible reversal"; vc = "amber"; }
-    else verdict = v.some(x => x == null) ? "Waiting for enough trades…" : "Mixed: no clear agreement";
+    else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Fast and Building disagree: possible reversal"; vc = "amber"; }
+    else verdict = v.some(x => x == null) ? "Warming up…" : "Mixed: no clear agreement";
     const cell = (H, x) => {
-      const i = st.leanInfo && st.leanInfo[H.k], quiet = H.k !== "mid" && i && i.quiet;
-      const win = H.k === "mid" ? `last ${METER_FLOW_S}s` : i ? `last ${i.w < 10 ? i.w.toFixed(1) : Math.round(i.w)}s · ${i.n} trades` : "…";
-      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${quiet ? "too quiet" : leanWord(x)}</div><div class="mwin">${win}</div></div>`;
+      const win = `${H.flowS} s`;
+      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${leanWord(x)}</div><div class="mwin">${win}</div></div>`;
     };
     return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
       <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
+      <div class="adphead">Adaptive windows (testing)</div>
+      <div class="mrow adp">${adaptCell(st, ADAPT[0], av[0])}<div></div>${adaptCell(st, ADAPT[1], av[1])}</div>
       <div class="mpump">${pumpHtml(st, now)}</div>
-      <div class="mpump">${rangeHtml(st, now)}</div>
-      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Pump", "Medium")}${cmpLine(m, sl, "Medium", "Build")}</div></div>`;
-  }).join("") + `<div class="dim" style="font-size:12px">Meters describe what just happened in each window. They don't predict the next move.</div>`;
+      <div class="mpump rg">${rangeHtml(st, now)}</div>
+      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Fast", "Medium")}${cmpLine(m, sl, "Medium", "Building")}</div></div>`;
+  }).join("") + `<div class="dim" style="font-size:calc(14px*var(--ts))">Meters describe what just happened in each window. They don't predict the next move.</div>`;
+}
+// Slow tab: the same lean score over 5 min / 15 min / 1 hour, from 10s buckets. Move is scaled to the coin's own typical move over
+// the same span (taken from up to 3h of history; long spans borrow the 15 min figure scaled by sqrt of time).
+const SLOWH = [{k: "s5", name: "5 min", sec: 300}, {k: "s15", name: "15 min", sec: 900}, {k: "s60", name: "1 hour", sec: 3600}];
+function typSlow(bk, sec) {
+  const L = Math.round(sec / 10), vals = [];
+  for (let i = bk.length - 1; i >= L; i -= 6) vals.push(Math.abs(bk[i].c / bk[i - L].o - 1));
+  return vals.length >= 20 ? median(vals) : 0;
+}
+function slowAt(st, now, H) {
+  const bk = st.b10 || [], info = (st.slowInfo || (st.slowInfo = {}));
+  const have = bk.length ? now - bk[0].t0 : 0;
+  info[H.k] = {have, w: Math.min(H.sec, have), n: 0};
+  if (have < Math.max(60, H.sec * 0.5)) { info[H.k].warm = true; return null; }      // not enough history yet: say so, never guess
+  const w = Math.min(H.sec, have), cut = now - w;
+  let a = bk.length; while (a > 0 && bk[a - 1].t0 >= cut) a--;
+  let tot = 0, buys = 0, n = 0; for (let i = a; i < bk.length; i++) { tot += bk[i].tot; buys += bk[i].buy; n += bk[i].n; }
+  info[H.k] = {have, w, n};
+  if (n < 10 || !(tot > 0)) { info[H.k].quiet = true; return null; }
+  const parts = [(buys / tot - 0.5) * 2];
+  let typ = typSlow(bk, Math.min(w, 900)); if (w > 900) typ *= Math.sqrt(w / 900);
+  const last = bk[bk.length - 1], old = bk[Math.max(a - 1, 0)] || bk[0];
+  if (typ > 0) parts.push(Math.max(-1, Math.min(1, (last.c / old.o - 1) / (typ * 3))));
+  const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = (st.slowLean || (st.slowLean = {}))[H.k], dt = m ? now - m.t : 0;
+  st.slowLean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / Math.max(10, w / 20))) : raw, t: now};
+  return st.slowLean[H.k].v;
+}
+function slowRange(st, now, sec, lab) {
+  const bk = st.b10 || [], px = st.price; if (!bk.length || px == null) return `<span class="k">${lab}</span><span class="dim">collecting…</span>`;
+  let hi = null, lo = null;
+  for (let i = bk.length - 1; i >= 0 && bk[i].t0 >= now - sec; i--) { if (!hi || bk[i].h > hi.p) hi = {t: bk[i].t0, p: bk[i].h}; if (!lo || bk[i].l < lo.p) lo = {t: bk[i].t0, p: bk[i].l}; }
+  if (!hi) return `<span class="k">${lab}</span><span class="dim">collecting…</span>`;
+  if (px > hi.p) hi = {t: now, p: px};
+  if (px < lo.p) lo = {t: now, p: px};
+  const age = t => { const sec2 = Math.round(now - t); return sec2 < 90 ? sec2 + "s ago" : sec2 < 5400 ? Math.round(sec2 / 60) + " min ago" : (sec2 / 3600).toFixed(1) + " h ago"; };
+  const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
+  return `<span class="k">${lab}</span><span class="rng"><span>High $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> · ${age(hi.t)}</span><span>Low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> · ${age(lo.t)}</span></span>`;
+}
+function renderSlow() {
+  const now = nowS(), mm = x => x >= 3600 ? (x / 3600).toFixed(1) + " h" : Math.round(x / 60) + " min";
+  $("#slowMeters").innerHTML = cfg.products.map(p => {
+    const st = S[p]; if (!st) return "";
+    const v = SLOWH.map(H => slowAt(st, now, H)), [a, b, c] = v, sg = x => x == null || Math.abs(x) < 0.15 ? 0 : Math.sign(x);
+    let verdict, vc = "";
+    if (v.every(x => x != null) && sg(a) && sg(a) === sg(b) && sg(b) === sg(c)) { verdict = `All three agree: ${sg(a) > 0 ? "buying" : "selling"}`; vc = sg(a) > 0 ? "up" : "dn"; }
+    else if (a != null && c != null && sg(a) && sg(c) && sg(a) !== sg(c)) { verdict = "5 min and 1 hour disagree: trend may be turning"; vc = "amber"; }
+    else verdict = v.some(x => x == null) ? "Still collecting history…" : "Mixed: no clear agreement";
+    const cell = (H, x) => {
+      const i = st.slowInfo[H.k], note = i.warm ? `warming ${mm(i.have)} of ${mm(H.sec)}` : i.quiet ? "too quiet" : leanWord(x);
+      const win = i.warm ? "…" : i.w < H.sec - 1 ? "using " + mm(i.w) : "";      // only say so when the window is shorter than its name
+      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${note}</div><div class="mwin">${win}</div></div>`;
+    };
+    return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
+      <div class="mrow">${SLOWH.map((H, i) => cell(H, v[i])).join("")}</div>
+      <div class="mpump rg">${slowRange(st, now, 900, "15 min")}</div>
+      <div class="mpump rg">${slowRange(st, now, 3600, "1 hour")}</div>
+      <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(a, b, "5 min", "15 min")}${cmpLine(b, c, "15 min", "1 hour")}</div></div>`;
+  }).join("") + `<div class="dim" style="font-size:calc(14px*var(--ts))">History builds while the app is open and resets on reload. These meters describe what happened over each span. They don't predict the next move.</div>`;
 }
 function renderStrip() {
   $("#strip").innerHTML = cfg.products.map(p => {
@@ -1142,7 +1241,7 @@ function drawIndicators(cv, bars, nVis, padLIn) {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
   const dim = cssVar("--dim"), line = cssVar("--line"), up = cssVar("--up"), dn = cssVar("--dn"), text = cssVar("--text");
-  ctx.font = "11px ui-monospace, Menlo, monospace"; ctx.textBaseline = "middle";
+  ctx.font = `${Math.round(11 * TS)}px ui-monospace, Menlo, monospace`; ctx.textBaseline = "middle";
   if (bars.length < 2) { ctx.fillStyle = dim; ctx.textAlign = "center"; ctx.fillText("indicators need a few candles…", w / 2, h / 2); return; }
   const ind = indicatorsOf(bars), n = Math.min(nVis || bars.length, bars.length), s0 = bars.length - n;
   const padL = Math.max(padLIn || 0, 44), padR = 8, cw = w - padL - padR;
@@ -1202,7 +1301,7 @@ function drawChart(cv, bars, dec) {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
   const dim = cssVar("--dim"), line = cssVar("--line"), up = cssVar("--up"), dn = cssVar("--dn"), text = cssVar("--text");
-  ctx.font = "11px ui-monospace, Menlo, monospace"; ctx.textBaseline = "middle";
+  ctx.font = `${Math.round(11 * TS)}px ui-monospace, Menlo, monospace`; ctx.textBaseline = "middle";
   if (!bars.length) { ctx.fillStyle = dim; ctx.textAlign = "center"; ctx.fillText("waiting for trades…", w / 2, h / 2); return; }
   const last = bars[bars.length - 1], upLast = last.c >= last.o;
   const labW = Math.max(...[nf(last.h, dec), nf(last.l, dec), "O " + nf(last.o, dec), "C " + nf(last.c, dec), nf(Math.max(...bars.map(b => b.h)), dec)]
@@ -1340,7 +1439,7 @@ function fillSettings() {
   $("#s-ft-cb").value = cfg.fees.cb.taker; $("#s-fm-cb").value = cfg.fees.cb.maker;
   $("#s-ft-bus").value = cfg.fees.bus.taker; $("#s-fm-bus").value = cfg.fees.bus.maker;
   $("#s-spend").value = cfg.spend; $("#s-target").value = cfg.target;
-  $("#s-fit").value = cfg.fit; $("#s-theme").value = cfg.theme; $("#s-awake").value = cfg.keepAwake ? "1" : "0";
+  $("#s-fit").value = cfg.fit; $("#s-theme").value = cfg.theme; $("#s-text").value = cfg.textSize || "large"; $("#s-awake").value = cfg.keepAwake ? "1" : "0";
 }
 $("#gear").onclick = () => { fillSettings(); $("#sheet").classList.add("open"); };
 $("#s-cancel").onclick = () => $("#sheet").classList.remove("open");
@@ -1362,8 +1461,8 @@ $("#s-save").onclick = () => {
   if (!(spend > 0) || !(target > 0)) return alert("Trade size and profit target must be greater than 0");
   const oldProducts = cfg.products.join(), changedIv = iv !== cfg.interval;
   Object.assign(cfg, {products: prods, interval: iv, candles: n, fees: f, spend, target, fit: $("#s-fit").value,
-                      theme: $("#s-theme").value, keepAwake: $("#s-awake").value === "1"});
-  store.set(KEY.settings, cfg); applyTheme(); applyAwake();
+                      theme: $("#s-theme").value, textSize: $("#s-text").value, keepAwake: $("#s-awake").value === "1"});
+  store.set(KEY.settings, cfg); applyTheme(); applyTextSize(); applyAwake();
   if (changedIv) for (const k of Object.keys(S)) S[k].bars = [];
   ensureState(); buildCharts(); buildChips();
   const changedFeed = prods.join() !== oldProducts;
@@ -1372,6 +1471,9 @@ $("#s-save").onclick = () => {
   dirty.strip = dirty.charts = dirty.log = dirty.trade = true; paint();
   $("#sheet").classList.remove("open");
 };
+const TEXT_SCALE = {normal: 1, large: 1.2, xl: 1.4};
+let TS = 1.2;
+function applyTextSize() { TS = TEXT_SCALE[cfg.textSize] || 1.2; document.documentElement.style.setProperty("--ts", TS); dirty.strip = dirty.charts = dirty.log = dirty.trade = true; }
 function applyTheme() { cfg.theme === "auto" ? document.documentElement.removeAttribute("data-theme") : document.documentElement.setAttribute("data-theme", cfg.theme); dirty.charts = true; }
 let wake = null;
 async function applyAwake() {
@@ -1393,7 +1495,7 @@ window.addEventListener("resize", () => { dirty.charts = true; schedule(); });
 window.addEventListener("orientationchange", () => setTimeout(() => { dirty.charts = true; schedule(); }, 250));
 
 /* ---------- start ---------- */
-applyTheme(); ensureState(); buildCharts(); buildChips(); applyAwake();
+applyTheme(); applyTextSize(); ensureState(); buildCharts(); buildChips(); applyAwake();
 renderStrip(); renderTrade(); renderLog();
 connectAll(); cfg.products.forEach(loadHistory);
 setInterval(pollHeld, 2000);
