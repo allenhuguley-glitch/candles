@@ -122,6 +122,32 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   check("near-misses.csv has the row with its outcomes and the missed checks", rows.length === 1 && rows[0].near === "near-early" && /move/.test(rows[0].why) && rows[0].p_15m === "102" && rows[0].bar_pct === "1.00", rows[0] ? JSON.stringify({near: rows[0].near, why: rows[0].why, move: rows[0].move_pct, bar: rows[0].bar_pct}) : "no row");
   check("near-misses.csv counts as a log file (not stray)", /near-misses/.test(require("fs").readFileSync(path.join(__dirname, "../logstore.js"), "utf8").match(/const LOG_FILE = .*/)[0]));
 }
+// ---- 2g. missed-move log: a 2% move inside 5 minutes is logged flagged or not; `flag` says what the flag rule did around it
+{
+  const {createEngine} = require("../engine"), done = [];
+  const eng = createEngine({onFlag() {}, onFlagDone: e => { if (e.move) done.push(e); }, onMinute() {}, onTrade() {}, onTick() {}});
+  let t = 1e9; const tr = (prod, p, size, side) => { eng.ingest(prod, {t, p, size, side, bid: p * .9995, ask: p * 1.0005}, true); t += 0.5; };
+  const calm = prod => { for (let i = 0; i < 400; i++) { tr(prod, 100 * (1 + (i % 2 ? 1 : -1) * 0.0001), 5 + (i % 3), i % 2 ? "buy" : "sell"); if (i % 2) eng.tick(Math.floor(t), true); } };
+  calm("QUIET-USD"); for (let i = 0; i < 8; i++) { tr("THIN-USD", 100 + (i % 2 ? 0.01 : -0.01), 2, i % 2 ? "buy" : "sell"); t += 5.5; }   // THIN trades only every 6 s
+  for (let i = 0; i < 40; i++) { tr("QUIET-USD", 100 * (1 + 0.00075 * (i + 1)), 2, i % 4 ? "buy" : "sell"); }              // slow drift up +3% over 20 s of small trades, no burst
+  for (let i = 0; i < 5; i++) { tr("THIN-USD", 100 * (1 + 0.006 * (i + 1)), 2, "buy"); t += 5.5; }                        // +3% on only 13 trades in 5 minutes
+  const open = eng.pending().filter(e => e.move);
+  check("A +2% move in 5 minutes is logged once, as move-up, with its start price", open.filter(e => e.prod === "QUIET-USD").length === 1 && open.find(e => e.prod === "QUIET-USD").lvl === "move-up" && open.find(e => e.prod === "QUIET-USD").mv >= 2, JSON.stringify(open.map(e => [e.prod, e.lvl, e.mv])));
+  check("A move on a coin with fewer than 20 trades in the window is not logged", !open.some(e => e.prod === "THIN-USD"));
+  const nextMin = t0 => { while (t < t0) { eng.tick(Math.floor(t), true); t += 1; } };
+  nextMin(t + 1000); tr("QUIET-USD", 103, 1, "buy"); nextMin(t + 5); tr("QUIET-USD", 103, 1, "buy");
+  check("After 15 minutes the move row finishes with flag = none (a missed move) and outcomes", done.length === 1 && done[0].flag === "none" && done[0].r.every(x => x), done[0] ? `${done[0].flag} ${done[0].flagS}` : "not finished");
+  { const d2 = [], e2 = createEngine({onFlag() {}, onFlagDone: e => { if (e.move) d2.push(e); }, onMinute() {}, onTrade() {}, onTick() {}}); let u = 2e9;
+    const t2 = (p, size, side) => { e2.ingest("BURST-USD", {t: u, p, size, side, bid: p * .9995, ask: p * 1.0005}, true); u += 0.5; };
+    for (let i = 0; i < 400; i++) { t2(100 * (1 + (i % 2 ? 1 : -1) * 0.0001), 5 + (i % 3), i % 2 ? "buy" : "sell"); if (i % 2) e2.tick(Math.floor(u), true); }
+    for (let i = 0; i < 12; i++) t2(100 * (1 + 0.0026 * (i + 1)), 40, "buy");
+    for (let k = 0; k < 1000; k++) { e2.tick(Math.floor(u), true); u += 1; } t2(103, 1, "buy"); u += 5; t2(103, 1, "buy");
+    check("A move with a flag near it records which flag and how many seconds from the 2% point", d2.length === 1 && /early|conf/.test(d2[0].flag) && Math.abs(d2[0].flagS) <= 60, d2[0] ? `${d2[0].flag} ${d2[0].flagS}s` : "not finished"); }
+  const st = createStore(Object.assign({}, cfg0, {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-mv-"))}), () => {});
+  if (done[0]) st.appendMove(done[0]);
+  const rows = require("../summary").readCsv(st.file("missed-moves.csv"));
+  check("missed-moves.csv has the row (dir, move, flag, outcomes) and counts as a log file", rows.length === 1 && rows[0].dir === "up" && rows[0].flag === "none" && +rows[0].move_pct >= 2 && /missed-moves/.test(fs.readFileSync(path.join(__dirname, "../logstore.js"), "utf8").match(/const LOG_FILE = .*/)[0]), rows[0] ? JSON.stringify({dir: rows[0].dir, mv: rows[0].move_pct, flag: rows[0].flag}) : "no row");
+}
 // ---- 2e. run hours (hard break): window maths, no paper entry too close to the end, forced close, reports ignore rows outside the window
 {
   const hoursMod = require("../hours"), at = z => Date.parse(z) / 1000;
