@@ -10,6 +10,9 @@ Baseline (run 1, 25 minutes of data): overall 75 but only 8% evidence. The numbe
 ## Adoption rule for any rule/config change
 Adopt only if ALL hold: (1) at least 30 independent episodes (>= 15 per arm for A/B) on the arm that changes; (2) beats the current rule by >= 0.5 pts mean net % after fees, AND the sign holds in both halves of the data (split by time) and on at least 2 coins/days; (3) beats control (P1 > 0, |t| >= 1.5); (4) no category drops more than 5 points. Otherwise keep the old value and log the result. Change at most 2 things per run, and never a rule and the data pipeline in the same run.
 
+## Status
+Built and merged (PR #24): changes 2, 3, 4, 12 and 13. The scorecard now reads their files: `flags-open.csv`, `signals.csv`, `heartbeat.csv` (metrics X1-X5 Execution, Q7, F4, F5, C4, C5, C6, O5). Still open: 1 (uptime, your habit), 5-7 and 9-11 (need data), 8 (add active coins).
+
 ## Ranked changes
 
 | # | Change | Metric(s) it should move | Expected effect | How to test | Overfit risk | Adopt when |
