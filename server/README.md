@@ -36,6 +36,10 @@ To keep them private, make a second private repo and put its address in `repoUrl
    GitHub's `gh` tool (`brew install gh`, or cli.github.com) and run `gh auth login`, then `gh auth setup-git`.
 4. **Test everything.** In Terminal: `cd ~/candles && node server/logger.js --check`. You want PASS on every line. The first run creates the `logs` branch for you.
 
+## Reading the scorecard
+
+`node server/scorecard/scorecard.js <logs folder>` prints an overall score, four pillar scores (Detection, Trading, Execution, Reliability) and a **trading gate**. The gate FAILS when the paper trades lose on average or their profit factor is below 1, and while it fails the overall is capped at 40, so clean data and fast fills cannot hide losing trades. `NOT MEASURED` means too few paper trades yet.
+
 ## Running it
 
 - **Easiest:** double-click `server/start.command` in Finder (the first time: right-click it, choose Open, then Open again; macOS asks once because it came from the internet).

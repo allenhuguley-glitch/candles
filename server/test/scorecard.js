@@ -37,5 +37,7 @@ check("Building filter blocked flags that did worse (positive difference)", /^\+
 check("Reconnects = 1 over 6 h of uptime", /0\.17\/h/.test(row("C4")[4]), row("C4")[4]);
 check("Only TEST-USD under 3 trades/min counts: 1 of 2 busy", /50%/.test(row("C6")[4]), row("C6")[4]);
 check("New files are not stray", /\| O2 \|[^|]*\|[^|]*\| 0 /.test(rep), row("O2")[4]);
+check("Report has the four pillars and a trading gate line", ["Detection", "Trading", "Execution", "Reliability"].every(n => new RegExp("\\| " + n + " \\|").test(rep)) && /Trading gate: \*\*(PASS|FAIL|NOT MEASURED)\*\*/.test(rep), (rep.match(/Trading gate: \*\*[A-Z ]+\*\*/) || ["none"])[0]);
+check("History records pillars, gate and gated overall", (h => /pillar_Trading/.test(h[0]) && /trading_gate/.test(h[0]) && /overall_gated/.test(h[0]))(fs.readFileSync(hist, "utf8").split("\n")));
 check("History line written", fs.readFileSync(hist, "utf8").split("\n").filter(Boolean).length === 2);
 fs.rmSync(dir, {recursive: true, force: true}); process.exit(fails ? 1 : 0);
