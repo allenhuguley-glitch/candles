@@ -85,6 +85,25 @@ function createEngine(hooks = {}) {
     return {m5: m5 == null ? null : +m5.toFixed(3), m15: m15 == null ? null : +m15.toFixed(3), bl: b.buildNow == null ? null : +b.buildNow.toFixed(2)};
   }
 
+  // Trade rate around a flag, counted on the tape (trades with a side and a size), looking back from `now`.
+  // n10/n30: trades in the last 10/30 s. p10/p30: the window right before that (10-20 s / 30-60 s ago), to see a rise or drop.
+  // b10/b30: average trades per 10 s / per 30 s over the earlier part of the last 5 minutes (10-300 s / 30-300 s ago).
+  // A value that needs more history than the coin has (5 min for b*, 20/60 s for p*) is null. buy10: dollar buy share in the last 10 s.
+  function rateStats(st, now) {
+    const tp = st.tape;
+    let n10 = 0, p10 = 0, n30 = 0, p30 = 0, c10 = 0, c30 = 0, buyV = 0, totV = 0;
+    for (let i = tp.length - 1; i >= 0; i--) {
+      const age = now - tp[i].t; if (age >= 300) break; if (age < 0) continue;
+      if (age < 10) { n10++; const v = tp[i].size * tp[i].p; totV += v; if (tp[i].side === "buy") buyV += v; } else if (age < 20) p10++;
+      if (age < 30) n30++; else if (age < 60) p30++;
+      if (age >= 10) c10++;
+      if (age >= 30) c30++;
+    }
+    const seen = st.first == null ? 0 : now - st.first;
+    return {n10, p10: seen >= 20 ? p10 : null, b10: seen >= 300 ? c10 / 29 : null,
+      n30, p30: seen >= 60 ? p30 : null, b30: seen >= 300 ? c30 / 9 : null, buy10: totV > 0 ? buyV / totV * 100 : null};
+  }
+
   // ---- flag log (same dedup and outcome rules as the app) ----
   function flagLog(st, lvl, p, now, f, live) {
     const w = Math.round(now * 1000);
@@ -92,7 +111,7 @@ function createEngine(hooks = {}) {
     recent.push({prod: st.prod, lvl, w}); recent = recent.filter(e => e.w > w - 7200e3);
     const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     const e = {prod: st.prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
-      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, rate: rateStats(st, now), r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
     pending.push(e);
     if (hooks.onFlag) hooks.onFlag(e, !!live);
   }
