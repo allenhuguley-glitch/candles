@@ -45,6 +45,10 @@ To keep them private, make a second private repo and put its address in `repoUrl
 
 What you will see: `FLAG ...` lines when a pump flag fires, `PAPER BUY` / `PAPER SELL` lines for pretend trades, a status line every 5 minutes, and `Pushed to the logs branch` every 15 minutes.
 
+## Run hours (hard break)
+
+The logger only watches, logs and trades between **08:00 and 23:00 Central time** (`runHours` in `config.json`; `tz` is `America/Chicago`, so 08:00 stays 08:00 all year, and `Etc/GMT+6` would be a fixed UTC-6). Outside those hours it can stay open, but it reads no trades, writes no flags, minutes or paper trades, and `summary.md` and the scorecard ignore any rows outside the window. At 08:00 it catches up on the first minutes of the window and starts again with cold meters (the 5-minute trade-rate averages and `btc_corr` stay blank for a while). No paper trade is started when it could not finish before 23:00 (the signal is logged as `missed`, reason `outside_run_hours`), and anything still open at 23:00 is sold with reason `window_end`. A flag still waiting for its 15-minute outcome at 23:00 gets a blank outcome. To change the hours put `"runHours": {"start": "09:00", "end": "22:00"}` in `config.local.json`; `"enabled": false` switches the break off. Rows made before this was added are not deleted, but reports skip any that fall outside the hours.
+
 ## Keeping the Mac awake (it does not need to run 24/7)
 
 - `caffeinate -i` (already in the launcher) stops the Mac from sleeping while the logger runs. The screen may turn off.

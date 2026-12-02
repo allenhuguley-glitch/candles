@@ -4,7 +4,7 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const {createEngine} = require("../engine"), {createPaper} = require("../paper"), {createStore} = require("../logstore"), summary = require("../summary");
 const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json"))), {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-sim-"))});
-cfg.paper.controlEveryMin = 0; cfg.rulesSet = require("../rules").load(cfg).set;
+cfg.paper.controlEveryMin = 0; cfg.runHours = {enabled: false}; cfg.rulesSet = require("../rules").load(cfg).set;   // the sim runs at any time of day, so no run hours here: they are tested in fixes.js
 const store = createStore(cfg, () => {}); let paper;
 const eng = createEngine({onFlag: (e, live) => { store.appendOpen(e); paper.onFlag(e, live); }, onFlagDone: e => store.appendFlag(e), onMinute: r => store.appendMinute(r), onTrade: (p, tk, l) => paper.onTrade(p, tk, l), onTick: (n, l) => paper.onTick(n, l)});
 const closed = []; paper = createPaper(cfg, eng, {onSignal: s => store.appendSignal(s), onClosed: r => { closed.push(r); store.appendTrade(r); }});

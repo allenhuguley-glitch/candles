@@ -24,7 +24,8 @@ function flagStats(rows, col, fee) {
 
 function build(store, cfg, extra) {
   const fee = cfg.fees.taker + cfg.fees.maker;
-  const flags = readCsv(store.file("flags.csv")), trades = readCsv(store.file("paper-trades.csv"));
+  const H = require("./hours").create(cfg), inRun = (r, col) => H.inWindow(Date.parse(r[col]) / 1000);          // rows outside the run hours are never reported
+  const flags = readCsv(store.file("flags.csv")).filter(r => inRun(r, "time_utc")), trades = readCsv(store.file("paper-trades.csv")).filter(r => inRun(r, "entry_utc"));
   const now = Date.now(), dayAgo = now - 864e5;
   const inDay = r => Date.parse(r.time_utc || r.exit_utc) >= dayAgo;
   const bear = r => n(r.building) != null && n(r.building) <= -0.3;
@@ -67,7 +68,7 @@ function build(store, cfg, extra) {
   const keys = new Set(trades.map(r => r.prod + "|" + r.entry_utc));
   out.push("", `${trades.length} lane rows are ${keys.size} distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.`);
   // what the filters blocked: flags a lane refused (signals.csv) joined to their outcome (flags.csv)
-  const sigs = readCsv(store.file("signals.csv")), fkey = r => r.time_utc + "|" + r.prod + "|" + r.flag, byFlag = {};
+  const sigs = readCsv(store.file("signals.csv")).filter(r => inRun(r, "time_utc")), fkey = r => r.time_utc + "|" + r.prod + "|" + r.flag, byFlag = {};
   for (const f of flags) byFlag[fkey(f)] = f;
   const lanesSeen = [...new Set(sigs.filter(s => s.result === "blocked" || s.result === "entered").map(s => s.lane))].filter(l => l !== "control");
   if (lanesSeen.length) {

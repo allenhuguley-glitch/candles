@@ -5,6 +5,7 @@
   "repoUrl": "",
   "push": true,
   "pushEveryMin": 15,
+  "runHours": {"enabled": true, "tz": "America/Chicago", "start": "08:00", "end": "23:00"},
   "fees": {"taker": 0.9, "maker": 0.5},
   "paper": {
     "enabled": true,
