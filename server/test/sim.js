@@ -6,8 +6,8 @@ const {createEngine} = require("../engine"), {createPaper} = require("../paper")
 const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json"))), {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-sim-"))});
 cfg.paper.controlEveryMin = 0;
 const store = createStore(cfg, () => {}); let paper;
-const eng = createEngine({onFlag: (e, live) => paper.onFlag(e, live), onFlagDone: e => store.appendFlag(e), onMinute: r => store.appendMinute(r), onTrade: (p, tk, l) => paper.onTrade(p, tk, l), onTick: (n, l) => paper.onTick(n, l)});
-const closed = []; paper = createPaper(cfg, eng, {onClosed: r => { closed.push(r); store.appendTrade(r); }});
+const eng = createEngine({onFlag: (e, live) => { store.appendOpen(e); paper.onFlag(e, live); }, onFlagDone: e => store.appendFlag(e), onMinute: r => store.appendMinute(r), onTrade: (p, tk, l) => paper.onTrade(p, tk, l), onTick: (n, l) => paper.onTick(n, l)});
+const closed = []; paper = createPaper(cfg, eng, {onSignal: s => store.appendSignal(s), onClosed: r => { closed.push(r); store.appendTrade(r); }});
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 const t0 = Math.floor(Date.now() / 1000) - 3600; let next = t0 + 1;
 const prices = {"BTC-USD": 60000, "TEST-USD": 2};
@@ -46,7 +46,26 @@ check("Entry was above the flag price (bought at the ask after a delay)", tr && 
 check("Fees recorded", tr && +tr.fee_in > 0 && +tr.fee_out > 0, tr ? `in ${tr.fee_in} out ${tr.fee_out}` : "");
 check("Cash adds up (1000 + sum of net)", (() => { const l = laneRows("early"); const last = l[l.length - 1]; const sum = l.reduce((a, r) => a + +r.net_usd, 0); return Math.abs(+last.lane_cash - (1000 + sum)) < 0.05; })());
 check("Minute file written", fs.readdirSync(cfg.logDir).some(n => n.startsWith("minute-")));
+// ---- flag-time log, per-lane signal log, heartbeat ----
+const opens = csv("flags-open.csv"), sigs = csv("signals.csv");
+const open1 = opens.find(f => f.flag === "early" && f.prod === "TEST-USD");
+check("flags-open.csv has the flag at birth with bid/ask/spread", open1 && open1.bid && open1.ask && open1.spread_pct != null, open1 ? `spread ${open1.spread_pct}%` : "no row");
+const ent = sigs.filter(s => s.result === "entered" && s.lane === "early");
+check("signals.csv records the entry fill, delay and slippage", ent.length >= 1 && ent[0].entry_price && +ent[0].delay_s >= 2 && ent[0].slip_pct !== null && ent[0].trade_key, ent[0] ? `delay ${ent[0].delay_s}s slip ${ent[0].slip_pct}%` : "");
+const early3 = sigs.filter(s => s.flag === "early" && s.result === "entered" && s.prod === "TEST-USD").map(s => s.trade_key);
+check("Lanes sharing a trade share one trade_key", early3.length >= 2 && new Set(early3).size === 1, early3.length + " lanes, " + new Set(early3).size + " key");
+const sig0 = []; const p2 = createPaper(cfg, eng, {onSignal: s => sig0.push(s)});
+p2.onFlag({prod: "TEST-USD", lvl: "early", w: Date.now(), p: 2, bl: -0.5, btc: {bl: 0.1}}, true);
+p2.onFlag({prod: "TEST-USD", lvl: "conf", w: Date.now(), p: 2, bl: 0.2, btc: {bl: -0.6}}, true);
+p2.onFlag({prod: "TEST-USD", lvl: "conf", w: Date.now() - 9e5, p: 2, bl: 0.2, btc: {bl: 0.1}}, false);
+const why = (lane, lvl) => (sig0.find(s => s.lane === lane && s.lvl === lvl && s.result === "blocked") || {}).reason;
+check("Building-bearish flag blocked in early-b and early-bb, not in early", why("early-b", "early") === "building_bearish" && why("early-bb", "early") === "building_bearish" && !why("early", "early"));
+check("Bitcoin-bearish flag blocked only in conf-bb", why("conf-bb", "conf") === "btc_bearish" && !why("conf-b", "conf"));
+check("Backfilled flag logged as found by catch-up, not traded", sig0.some(s => s.result === "backfill" && s.reason === "found_by_catch_up"));
+store.appendBeat({t: Date.now() / 1000, started: Date.now() / 1000 - 60, uptimeS: 60, reconnects: 0, backfills: 1, sleeps: 0, pending: 1, open: 2, tpm: "BTC:400.0;TEST:12.0", btcAge: 0.4});
+const beat = csv("heartbeat.csv"); check("Heartbeat row written", beat.length === 1 && beat[0].trades_per_min === "BTC:400.0;TEST:12.0");
 const sm = summary.build(store, cfg); fs.writeFileSync(store.file("summary.md"), sm);
 check("Summary builds", sm.includes("Paper trader") && sm.includes("Early"));
+check("Summary counts distinct trades and shows blocked vs bought", /distinct trades/.test(sm) && /blocked vs bought/.test(sm));
 console.log("\nLog folder:", cfg.logDir); console.log(fs.readFileSync(store.file("flags.csv"), "utf8").split("\n").slice(0, 3).join("\n"));
 process.exit(fails ? 1 : 0);

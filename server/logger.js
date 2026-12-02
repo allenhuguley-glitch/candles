@@ -67,6 +67,7 @@ async function main() {
   else log(`Logs folder: ${store.dir} (pushing is turned off)`);
 
   let paper = null, counts = {flags: 0, trades: 0, wins: 0};
+  const startedMs = Date.now(), health = {reconnects: 0, backfills: 0, sleeps: 0}, tradeN = {}; let beatMs = startedMs, btcLastMs = null, btcWarned = false;
   const eng = createEngine({
     onFlag: (e, live) => {
       if (live) {
@@ -74,6 +75,7 @@ async function main() {
         const c = e.btc || {};
         log(`FLAG ${e.prod} ${e.lvl === "conf" ? "CONFIRMED" : "EARLY"} ▲ ${pctS(e.mv)} at $${fmtP(e.p)} · ${e.buy}% buys · Building ${e.bl == null ? "n/a" : e.bl.toFixed(2)}${e.bl != null && e.bl <= CUE_ON ? " (bearish)" : ""} · Bitcoin ${c.m5 == null ? "n/a" : pctS(c.m5) + " 5m"}`);
       }
+      store.appendOpen(e);
       if (paper) paper.onFlag(e, live);
     },
     onFlagDone: e => store.appendFlag(e),
@@ -82,6 +84,7 @@ async function main() {
     onTick: (now, live) => { if (paper) paper.onTick(now, live); },
   });
   paper = createPaper(cfg, eng, {
+    onSignal: s => store.appendSignal(s),
     onEnter: (lane, p) => log(`PAPER BUY  [${lane}] ${p.prod} $${fmtP(p.px)} · $${(p.qty * p.px).toFixed(2)}`),
     onClosed: r => { counts.trades++; if (r.netUsd > 0) counts.wins++; store.appendTrade(r);
       log(`PAPER SELL [${r.lane}] ${r.prod} $${fmtP(r.exitPx)} (${r.reason}) · ${pctS(r.netPct)} after fees · ${r.netUsd >= 0 ? "+" : "-"}$${Math.abs(r.netUsd).toFixed(2)}`); },
@@ -91,11 +94,11 @@ async function main() {
   if (saved) { eng.restore(saved.engine); paper.restore(saved.paper); log(`Picked up where it left off (${(eng.pending() || []).length} flags still being followed).`); }
 
   // ---- feed, backfill, ticks ----
-  let replaying = true, lastTickT = saved && saved.lastTickT ? saved.lastTickT : null, lastSeenMs = saved && saved.lastSeenMs ? saved.lastSeenMs : null, stopping = false;
+  let wakePush = false, replaying = true, lastTickT = saved && saved.lastTickT ? saved.lastTickT : null, lastSeenMs = saved && saved.lastSeenMs ? saved.lastSeenMs : null, stopping = false;
   const feed = createFeed(cfg.coins, {
-    onTrade: (prod, tk) => { lastSeenMs = Date.now(); eng.ingest(prod, tk, true); },
+    onTrade: (prod, tk) => { lastSeenMs = Date.now(); tradeN[prod] = (tradeN[prod] || 0) + 1; if (prod === "BTC-USD") { btcLastMs = lastSeenMs; btcWarned = false; } eng.ingest(prod, tk, true); },
     onConnected: () => queueBackfill(),
-    onDown: () => { replaying = true; },
+    onDown: () => { replaying = true; health.reconnects++; },
   }, log);
   if (saved && saved.lastId) Object.assign(feed.lastId, saved.lastId);
 
@@ -108,7 +111,7 @@ async function main() {
   const queueBackfill = () => { chain = chain.then(backfill).catch(e => log("backfill problem: " + e.message)); };
   async function backfill() {
     if (stopping) return;
-    replaying = true;
+    replaying = true; health.backfills++;
     const away = lastSeenMs ? Math.min(600, Math.max(60, (Date.now() - lastSeenMs) / 1000 + 30)) : 600;
     const fetched = {}, all = [];
     await Promise.all(cfg.coins.map(async prod => {
@@ -122,20 +125,30 @@ async function main() {
     lastTickT = end;
     feed.resume(fetched); replaying = false;
     log(`Caught up: ${all.length} recent trades replayed${away > 120 ? ` (looked back ${Math.round(away / 60)} min)` : ""}.`);
+    if (wakePush) { wakePush = false; pushNow("after sleep"); }
   }
   const tickTimer = setInterval(() => {
     const now = Date.now() / 1000;
     if (lastTickT != null && now - lastTickT > 8 && !replaying) {        // the Mac slept or the program froze: get what was missed
-      log(`Paused for ${Math.round(now - lastTickT)} s (sleep?). Reconnecting and catching up.`); replaying = true; feed.connect(); return;
+      log(`Paused for ${Math.round(now - lastTickT)} s (sleep?). Reconnecting and catching up.`); replaying = true; health.sleeps++; wakePush = true; feed.connect(); return;
     }
     if (replaying) return;
     eng.tick(now, true); lastTickT = now;
+    if (btcLastMs && !btcWarned && Date.now() - btcLastMs > 60000) { btcWarned = true; log("Warning: no Bitcoin trade for 60 s. Bitcoin trades many times a second, so the feed is probably stuck (the 40 s watchdog will reconnect)."); }
   }, 1000);
 
   // ---- saving, pushing, status ----
   const snapshot = () => ({engine: eng.snapshot(), paper: paper.snapshot(), lastId: feed.lastId, lastTickT, lastSeenMs});
   const stateTimer = setInterval(() => store.saveState(snapshot()), 30000);
+  function heartbeat() {
+    const nowMs = Date.now(), mins = Math.max(1 / 60, (nowMs - beatMs) / 60000), eq = paper.lanes();
+    const tpm = cfg.coins.map(c => `${c.replace("-USD", "")}:${((tradeN[c] || 0) / mins).toFixed(1)}`).join(";");
+    store.appendBeat({t: nowMs / 1000, started: startedMs / 1000, uptimeS: (nowMs - startedMs) / 1000, reconnects: health.reconnects, backfills: health.backfills, sleeps: health.sleeps,
+      pending: (eng.pending() || []).length, open: Object.values(eq).reduce((a, l) => a + Object.keys(l.pos).length, 0), tpm, btcAge: btcLastMs ? (nowMs - btcLastMs) / 1000 : null});
+    for (const k of Object.keys(tradeN)) tradeN[k] = 0; beatMs = nowMs;
+  }
   async function pushNow(why) {
+    heartbeat();
     store.saveState(snapshot());
     try { fs.writeFileSync(store.file("summary.md"), summary.build(store, cfg)); } catch (e) { log("summary problem: " + e.message); }
     if (!cfg.push) return;
