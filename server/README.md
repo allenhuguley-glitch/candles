@@ -17,6 +17,7 @@ whether the other coins were just following Bitcoin.
 | `signals.csv` | One row per flag per lane: bought (with fill price, delay and slippage), blocked (with the reason, such as `building_bearish` or `btc_bearish`), missed, or found by a catch-up. Join to `flags.csv` on `time_utc` + `prod` + `flag` to see what a blocked flag did. Lanes that bought together share a `trade_key` |
 | `heartbeat.csv` | One row per push: uptime, reconnects, catch-ups, sleeps, open flags and trades, trades per minute per coin. Tells a quiet market from a dead feed |
 | `minute-YYYY-MM-DD.csv` | One row per coin per minute: open, high, low, close, trades, buy share, Fast and Building meters. A minute cut by a stop and start can appear twice |
+| `rules-history.csv` | One row each time the rules set in `server/rules.json` changes, or when a rule or paper setting number changed without a new set (the `change` column then says `WARNING_numbers_changed_without_new_set`). See "Rules versions" below |
 | `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h) |
 
 The `logs` branch is **public** while the repo is public. The files contain only market data and pretend trades, no keys or personal data.
@@ -64,6 +65,10 @@ Seven "lanes" trade pretend money ($1,000 each, $100 per trade, at most 3 open a
 
 Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
 Building turning bearish after 20 s, or 15 minutes. The numbers are a first guess; the log will show if they need changing. If a lane cannot beat `control`, the flag adds nothing.
+
+## Rules versions
+
+`server/rules.json` names the set of calculation rules in force (`r1` today: flag rule, meters, paper lanes and exits, fee model). The last column of `flags.csv`, `flags-open.csv`, `signals.csv` and `paper-trades.csv` is `rules`, the set in force when the row was made (blank = before the registry existed). A flag keeps the set it was born under, even if it finishes after a change. A paper trade carries the set in force when it closed. To change a rule later, add a new set (`r2`) to `rules.json` and point `current` at it; never edit a set that has been used, so old rows stay readable. The logger also fingerprints the actual numbers (flag and meter constants, the `paper` and `fees` settings) and prints a warning at start if they changed while the set name did not. Nothing chooses or changes sets automatically.
 
 ## Settings
 

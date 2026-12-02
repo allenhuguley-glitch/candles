@@ -1,0 +1,17 @@
+{
+  "current": "r1",
+  "note": "Registry of the calculation rules in use. Never edit a set that has been used: add a new set (r2, r3...), point `current` at it and say why. Old sets stay listed so old log rows can be read. Every flag, signal and paper-trade row carries the set in its `rules` column; rules-history.csv records each change.",
+  "components": {
+    "flag@1": "Early / Confirmed pump flag: PUMP_* and MOVE_PCT in engine.js, same as index.html",
+    "meters@1": "Fast and Building lean meters: FAST and BUILD windows and time constants, bearish line -0.30 (engine.js, same as index.html)",
+    "paper@1": "Paper lanes and exits: the `paper` block of config.json (target, stop, 15-minute limit, Building-bearish exit, entry delay, control pool)",
+    "fees@1": "Fee model: taker 0.9% in, maker 0.5% target sell, taker on stops and time exits (config.json `fees`)"
+  },
+  "sets": {
+    "r1": {
+      "date": "2026-12-02",
+      "note": "First registered set: the rules in use when the registry was added.",
+      "components": ["flag@1", "meters@1", "paper@1", "fees@1"]
+    }
+  }
+}
