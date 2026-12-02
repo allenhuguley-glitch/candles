@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-02T05:54:25Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-02T06:02:25Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -47,15 +47,15 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-b | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-bb | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
-| control | 10 | 10% | -15.36 | -1.54 | -1.86 | 1 | 0 | 6 | 3 |
+| control | 11 | 9% | -17.37 | -1.58 | -1.86 | 1 | 0 | 7 | 3 |
 | early | 1 | 0% | -1.50 | -1.50 | -1.50 | 0 | 0 | 1 | 0 |
 | **Last 24 hours** | | | | | | | | | |
 | conf | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-b | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-bb | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
-| control | 10 | 10% | -15.36 | -1.54 | -1.86 | 1 | 0 | 6 | 3 |
+| control | 11 | 9% | -17.37 | -1.58 | -1.86 | 1 | 0 | 7 | 3 |
 | early | 1 | 0% | -1.50 | -1.50 | -1.50 | 0 | 0 | 1 | 0 |
 
-20 lane rows are 14 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+21 lane rows are 15 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).

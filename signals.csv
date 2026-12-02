@@ -1,3 +1,5 @@
 time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,entry_utc,entry_price,bid,ask,spread_pct,delay_s,slip_pct,trade_key
 2026-12-02T05:46:22Z,ETC-USD,control,control,control,entered,,5.707,,0.17,2026-12-02T05:47:16Z,5.709,5.707,5.709,0.035,53.6,0.035,ETC-USD|2026-12-02T05:47:16Z
 2026-12-02T05:50:34Z,VVV-USD,control,control,control,entered,,24.713,-0.47,-0.26,2026-12-02T05:50:45Z,24.7065,24.6938,24.7065,0.051,11.7,-0.026,VVV-USD|2026-12-02T05:50:45Z
+2026-12-02T05:59:08Z,BTC-USD,control,control,control,entered,,59846.57,-0.04,-0.04,2026-12-02T05:59:10Z,59846.58,59846.57,59846.58,0.000,2.0,0.000,BTC-USD|2026-12-02T05:59:10Z
+2026-12-02T06:00:34Z,VVV-USD,control,control,control,entered,,24.7087,-0.31,0.06,2026-12-02T06:00:50Z,24.7417,24.72,24.7417,0.088,16.0,0.134,VVV-USD|2026-12-02T06:00:50Z
