@@ -120,6 +120,8 @@ canvas.ind{display:none;margin-top:8px}
 .mrow>div{min-width:0}
 .mpump .badge{white-space:normal;max-width:100%}
 .mpump.rg{display:block}
+.cue{margin-top:10px;border-radius:8px;padding:6px 10px;font-weight:700;background:var(--dnbg);color:var(--dn);font-size:calc(15px*var(--ts))}
+.cue small{display:block;font-weight:400;color:var(--dim);font-size:calc(13px*var(--ts))}
 .mpump.rg .k{display:block;width:auto;margin-bottom:2px}
 .mpump .rng{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .mcmp .vd{font-weight:700;margin-bottom:2px}
@@ -336,8 +338,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.3.1", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
+const APP_VERSION = "2.4.0", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
+                   "2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
                    "2.3.0: With 2+ coins, tap a top chip to show or hide that coin in the current window (Charts, Ticker, Meters, Slow each remember their own choice); a border marks the visible coins",
                    "2.2.3: Bigger text: Text size setting (Normal / Large / Extra large, default Large) scales the whole app; Meters and Slow pages use larger base sizes, shorter window labels, two-line high/low, higher-contrast dim text and taller tab and chip buttons",
                    "2.2.2: Meters tab: adaptive Fast and Building needles shown under the fixed ones for side-by-side comparison (testing)",
@@ -1100,6 +1103,16 @@ function rangeHtml(st, now) {      // where price sits against its last 5 minute
   const fh = (px / hi.p - 1) * 100, fl = (px / lo.p - 1) * 100;
   return `<span class="k">5 min</span><span class="rng"><span>High $${nf(hi.p, st.decimals)} <span class="${fh < 0 ? "dn" : ""}">${(Math.abs(fh) < 0.005 ? 0 : fh).toFixed(2)}%</span> · ${age(hi.t)}</span><span>Low $${nf(lo.p, st.decimals)} <span class="${fl > 0 ? "up" : ""}">+${fl.toFixed(2)}%</span> · ${age(lo.t)}</span></span>`;
 }
+const CUE_ON = -0.30, CUE_OFF = -0.15;      // Building bearish cue: on at or below -0.30, off again at -0.15 or higher (hysteresis)
+function buildCue(st, x, now) {
+  if (x == null) { st.cue = null; return ""; }
+  const c = st.cue;
+  if (!c && x <= CUE_ON) st.cue = {t: now};
+  else if (c && x >= CUE_OFF) st.cue = null;
+  if (!st.cue) return "";
+  const sec = Math.round(now - st.cue.t), ago = sec < 90 ? sec + " s" : Math.round(sec / 60) + " min";
+  return `<div class="cue">Building bearish: don't buy into it<small>Building ${x.toFixed(2)} · on for ${ago} · clears at ${CUE_OFF}. A warning against buying a falling move, not a signal to sell.</small></div>`;
+}
 function renderMeters() {
   const now = nowS();
   $("#meters").innerHTML = cfg.products.map(p => {
@@ -1115,6 +1128,7 @@ function renderMeters() {
     };
     return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
       <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
+      ${buildCue(st, sl, now)}
       <div class="adphead">Adaptive windows (testing)</div>
       <div class="mrow adp">${adaptCell(st, ADAPT[0], av[0])}<div></div>${adaptCell(st, ADAPT[1], av[1])}</div>
       <div class="mpump">${pumpHtml(st, now)}</div>
