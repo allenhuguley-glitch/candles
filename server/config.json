@@ -18,7 +18,8 @@
     "minHoldS": 20,
     "entryDelayS": 2,
     "entryMaxWaitS": 60,
-    "controlEveryMin": 30,
+    "controlEveryMin": 10,
+    "controlMaxOpen": 6,
     "slipPct": 0.05
   }
 }

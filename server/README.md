@@ -13,6 +13,9 @@ whether the other coins were just following Bitcoin.
 |---|---|
 | `flags.csv` | One row per flag, written when its 15-minute outcome is known: price, move, buy share, Building and Fast meters, Bitcoin context, price after 1/5/15 min, best and worst within 15 min, % change at each horizon |
 | `paper-trades.csv` | One row per finished paper trade: lane, entry and exit, reason, fees, net result |
+| `flags-open.csv` | One row the moment a flag fires (price, bid, ask, spread, Building, Bitcoin). `flags.csv` only gets its row 15 minutes later, when the outcome is known |
+| `signals.csv` | One row per flag per lane: bought (with fill price, delay and slippage), blocked (with the reason, such as `building_bearish` or `btc_bearish`), missed, or found by a catch-up. Join to `flags.csv` on `time_utc` + `prod` + `flag` to see what a blocked flag did. Lanes that bought together share a `trade_key` |
+| `heartbeat.csv` | One row per push: uptime, reconnects, catch-ups, sleeps, open flags and trades, trades per minute per coin. Tells a quiet market from a dead feed |
 | `minute-YYYY-MM-DD.csv` | One row per coin per minute: open, high, low, close, trades, buy share, Fast and Building meters. A minute cut by a stop and start can appear twice |
 | `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h) |
 

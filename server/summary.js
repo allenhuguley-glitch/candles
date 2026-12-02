@@ -56,6 +56,22 @@ function build(store, cfg, extra) {
       out.push(`| ${id} | ${rows.length} | ${Math.round(net.filter(x => x > 0).length / rows.length * 100)}% | ${sgn(net.reduce((a, b) => a + b, 0))} | ${sgn(pct.reduce((a, b) => a + b, 0) / pct.length)} | ${sgn(median(pct))} | ${by("target")} | ${by("stop")} | ${by("bearish")} | ${by("time")} |`);
     }
   }
+  const keys = new Set(trades.map(r => r.prod + "|" + r.entry_utc));
+  out.push("", `${trades.length} lane rows are ${keys.size} distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.`);
+  // what the filters blocked: flags a lane refused (signals.csv) joined to their outcome (flags.csv)
+  const sigs = readCsv(store.file("signals.csv")), fkey = r => r.time_utc + "|" + r.prod + "|" + r.flag, byFlag = {};
+  for (const f of flags) byFlag[fkey(f)] = f;
+  const lanesSeen = [...new Set(sigs.filter(s => s.result === "blocked" || s.result === "entered").map(s => s.lane))].filter(l => l !== "control");
+  if (lanesSeen.length) {
+    out.push("", "## What each lane blocked vs bought (change after 15 min, before fees)", "", "| Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |", "|---|---|---|---|---|---|");
+    for (const id of lanesSeen) {
+      const mine = sigs.filter(s => s.lane === id), med = rs => { const v = rs.map(s => byFlag[fkey(s)]).filter(Boolean).map(f => n(f.chg_15m_pct)).filter(x => x != null); return v.length ? [v.length, sgn(median(v)) + "%"] : [0, "n/a"]; };
+      const bought = mine.filter(s => s.result === "entered"), blocked = mine.filter(s => s.result === "blocked"), why = {};
+      for (const s of blocked) why[s.reason] = (why[s.reason] || 0) + 1;
+      const b = med(bought), k = med(blocked);
+      out.push(`| ${id} | ${bought.length} (${b[0]}) | ${b[1]} | ${blocked.length} (${k[0]}) | ${k[1]} | ${Object.entries(why).sort((x, y) => y[1] - x[1]).map(([r, c]) => r + " " + c).join(", ") || "none"} |`);
+    }
+  }
   out.push("", "Lanes: early / conf buy on that flag; -b adds \"Building not bearish\"; -bb adds \"Bitcoin Building not bearish\" too; control buys on a timer with no signal (what luck alone earns).", "");
   return out.join("\n");
 }

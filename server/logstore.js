@@ -11,12 +11,15 @@ const fs = require("fs"), path = require("path"), os = require("os"), {execFile}
 
 const FLAG_HEAD = "time_utc,prod,flag,price,move_pct,buy_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct";
 const TRADE_HEAD = "lane,prod,flag,entry_utc,entry_price,exit_utc,exit_price,reason,qty,held_s,fee_in,fee_out,gross_pct,net_usd,net_pct,mfe_pct,mae_pct,building,btc_building,lane_cash";
+const OPEN_HEAD = "time_utc,prod,flag,price,move_pct,buy_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_building,live,bid,ask,spread_pct";
+const SIGNAL_HEAD = "time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,entry_utc,entry_price,bid,ask,spread_pct,delay_s,slip_pct,trade_key";
+const BEAT_HEAD = "time_utc,started_utc,uptime_s,reconnects,backfills,sleeps,pending_flags,open_positions,trades_per_min,btc_last_trade_age_s";
 const MIN_HEAD = "time_utc,prod,open,high,low,close,trades,buy_pct,fast,building";
 
 const iso = sec => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, "Z");
 const num = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : String(+(+x).toPrecision(d || 10));
 const fix = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : (+x).toFixed(d);
-const LOG_FILE = /^(flags\.csv|paper-trades\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
+const LOG_FILE = /^(flags\.csv|paper-trades\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
 const expand = p => p.replace(/^~(?=$|\/)/, os.homedir());
 
 function git(dir, args, opts = {}) {
@@ -38,6 +41,26 @@ function createStore(cfg, log) {
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
       num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2)].join(",") + "\n");
+    dirtyFiles = true;
+  }
+  const spread = (bid, ask) => (bid > 0 && ask > 0 ? fix((ask / bid - 1) * 100, 3) : "");
+  function appendOpen(e) {                                 // one row the moment a flag fires (the finished row only arrives 15 minutes later)
+    const f = ensureHead("flags-open.csv", OPEN_HEAD), c = e.btc || {};
+    fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.bl, 2), e.live ? 1 : 0,
+      num(e.bid), num(e.ask), spread(e.bid, e.ask)].join(",") + "\n");
+    dirtyFiles = true;
+  }
+  // one row per flag per lane: bought, blocked (and why), missed, or found by a backfill. Join to flags.csv on time_utc + prod + flag.
+  function appendSignal(s) {
+    const f = ensureHead("signals.csv", SIGNAL_HEAD);
+    fs.appendFileSync(f, [iso(s.signalT), s.prod, s.lvl, s.lane, s.group, s.result, s.reason || "", num(s.flagPx), fix(s.bl, 2), fix(s.btcBl, 2),
+      s.entryT ? iso(s.entryT) : "", num(s.entryPx), num(s.bid), num(s.ask), spread(s.bid, s.ask), s.delayS == null ? "" : fix(s.delayS, 1), s.slipPct == null ? "" : fix(s.slipPct, 3),
+      s.entryT ? s.prod + "|" + iso(s.entryT) : ""].join(",") + "\n");
+    dirtyFiles = true;
+  }
+  function appendBeat(b) {
+    const f = ensureHead("heartbeat.csv", BEAT_HEAD);
+    fs.appendFileSync(f, [iso(b.t), iso(b.started), Math.round(b.uptimeS), b.reconnects, b.backfills, b.sleeps, b.pending, b.open, b.tpm, b.btcAge == null ? "" : Math.round(b.btcAge)].join(",") + "\n");
     dirtyFiles = true;
   }
   function appendTrade(r) {
@@ -129,7 +152,7 @@ function createStore(cfg, log) {
     } finally { pushing = false; }
   }
 
-  return {dir, appendFlag, appendTrade, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
+  return {dir, appendOpen, appendSignal, appendBeat, appendFlag, appendTrade, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
 }
 
 module.exports = {createStore, git, iso, expand};

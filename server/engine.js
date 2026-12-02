@@ -92,7 +92,7 @@ function createEngine(hooks = {}) {
     recent.push({prod: st.prod, lvl, w}); recent = recent.filter(e => e.w > w - 7200e3);
     const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     const e = {prod: st.prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
-      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
     pending.push(e);
     if (hooks.onFlag) hooks.onFlag(e, !!live);
   }
