@@ -12,6 +12,7 @@ const RECENT_S = 10, BASELINE_S = 60, VOL_ACCEL = 1.8, VOL_MIN_TRADES = 6, VOL_T
 const MOVE_PCT = 0.10;
 const PUMP_BUY = 0.7, PUMP_SPAN = 20, PUMP_MULT = 3.3, PUMP_FLOOR = 0.01, PUMP_CONF = 0.7, PUMP_COOL = 60;
 const NEAR_REL = 0.8;   // near-miss log only: a window that reaches 80% of every flag threshold but is not a flag (not part of the flag rule, so not in PARAMS)
+const MOVE_LOG_PCT = 2, MOVE_LOG_S = 300, MOVE_LOG_COOL = 900, MOVE_MIN_TRADES = 20;   // missed-move log only (not part of the flag rule, so not in PARAMS)
 const FAST = {k: "fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4};
 const BUILD = {k: "slow", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20};
 const CUE_ON = -0.30, CUE_OFF = -0.15;                       // Building "bearish" at or below -0.30
@@ -24,6 +25,7 @@ function newState(prod) {
 function createEngine(hooks = {}) {
   const S = {};
   let pending = [];            // flags still waiting for their 15-minute outcome
+  let nearSeen = [];           // [{prod, lvl, w}] recent near-misses, so a big move can say whether anything fired before it
   let recent = [];             // [{prod, lvl, w}] recent flag keys, so a replay never logs the same flag twice
   const coin = prod => S[prod] || (S[prod] = newState(prod));
 
@@ -85,11 +87,39 @@ function createEngine(hooks = {}) {
     const lvl = nearConf ? "conf" : "early", why = [];
     if (mv < (lvl === "conf" ? PUMP_CONF * J : J)) why.push("move"); if (buy < PUMP_BUY) why.push("buy");
     if (lvl === "conf" && !(vs && vs.heavy)) why.push("volume"); if (lvl === "conf" && p < hi * 0.999) why.push("high");
-    N.t = now;
+    N.t = now; nearSeen.push({prod: st.prod, lvl: "near-" + lvl, w: Math.round(now * 1000)}); nearSeen = nearSeen.filter(x => x.w > now * 1000 - 7200e3);
     const w = Math.round(now * 1000), bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     pending.push({prod: st.prod, lvl: "near-" + lvl, near: true, why: why.join("+"), w, p, mv: +(mv * 100).toFixed(2), buy: Math.round(buy * 100), bar: +((lvl === "conf" ? PUMP_CONF * J : J) * 100).toFixed(2), vr: +ratio.toFixed(2),
       bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2), m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, b0: btcPrice(), rb: [null, null, null],
       r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live});
+  }
+
+  // ---- missed-move log: every coin move of at least 2% inside 5 minutes (up or down), flagged or not, with what fired around it and what price did next ----
+  // Logged the moment the 2% is reached (one per coin per direction per 15 minutes, only on coins with at least 20 trades in the window). At the 15-minute
+  // outcome, `flag` says what the flag rule did: the first real flag or near-miss on that coin from just before the move began to 15 minutes after it, and
+  // `flag_s` how many seconds before (negative) or after the 2% point it came. No flag at all = a missed move.
+  function moveCheck(st, now, live) {
+    if (st.price == null || now - (st.moveChk || 0) < 1) return; st.moveChk = now;
+    const q = st.p5; if (q.length < 6) return;
+    let lo = null, hi = null;
+    for (let i = q.length - 1; i >= 0 && q[i].t >= now - MOVE_LOG_S; i--) { if (!lo || q[i].p < lo.p) lo = q[i]; if (!hi || q[i].p > hi.p) hi = q[i]; }
+    if (!lo) return;
+    const up = (st.price / lo.p - 1) * 100 >= MOVE_LOG_PCT, down = (st.price / hi.p - 1) * 100 <= -MOVE_LOG_PCT;
+    if (!up && !down) return;
+    const dir = up ? "move-up" : "move-down", ext = up ? lo : hi, w = Math.round(now * 1000);
+    if (recent.some(e => e.prod === st.prod && e.lvl === dir && Math.abs(e.w - w) < MOVE_LOG_COOL * 1000)) return;
+    let n5 = 0; for (let i = st.tape.length - 1; i >= 0 && st.tape[i].t >= now - MOVE_LOG_S; i--) n5++;
+    if (n5 < MOVE_MIN_TRADES) return;
+    recent.push({prod: st.prod, lvl: dir, w}); recent = recent.filter(e => e.w > w - 7200e3);
+    const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), p = st.price;
+    pending.push({prod: st.prod, lvl: dir, move: true, w, p, mv: +((p / ext.p - 1) * 100).toFixed(2), from: ext.p, since: Math.round(now - ext.t), n5,
+      bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2), btc: btcContext(now), b0: btcPrice(), bid: st.bid || null, ask: st.ask || null, rb: [null, null, null],
+      r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live});
+  }
+  function moveContext(e) {                                      // what the flag rule did around a finished move
+    const from = e.w - (e.since + 60) * 1000, to = e.w + FL_H[2] * 1000;
+    const hit = [...recent.filter(x => (x.lvl === "early" || x.lvl === "conf")), ...nearSeen].filter(x => x.prod === e.prod && x.w >= from && x.w <= to).sort((a, b) => a.w - b.w)[0];
+    e.flag = hit ? hit.lvl : "none"; e.flagS = hit ? Math.round((hit.w - e.w) / 1000) : null;
   }
 
   // price change over the last `sec` seconds, from the 5-second samples
@@ -167,7 +197,7 @@ function createEngine(hooks = {}) {
       if (isTrade && !gap && w <= e.w + FL_H[2] * 1000) { if (price > e.hi) e.hi = price; if (price < e.lo) e.lo = price; }
       if (isTrade) e.last = price;
       e.lt = w;
-      if (e.r.every(x => x != null)) { e.done = true; if (hooks.onFlagDone) hooks.onFlagDone(e); }
+      if (e.r.every(x => x != null)) { e.done = true; if (e.move) moveContext(e); if (hooks.onFlagDone) hooks.onFlagDone(e); }
     }
     pending = pending.filter(e => !e.done);
   }
@@ -202,6 +232,7 @@ function createEngine(hooks = {}) {
     while (st.flow.length && st.flow[0].t < t - (RECENT_S + BASELINE_S)) st.flow.shift();
     if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) pumpCheck(st, t, live);
     flagTrack(st, tk.p, t, true);
+    moveCheck(st, t, live);
     if (hooks.onTrade) hooks.onTrade(prod, {t, p: tk.p, size: tk.size, side: tk.side, bid: st.bid, ask: st.ask}, !!live);
   }
 
@@ -222,8 +253,8 @@ function createEngine(hooks = {}) {
     build: prod => { const st = S[prod]; return st ? st.buildNow : null; },
     pending: () => pending,
     recentKeys: () => recent,
-    restore(state) { pending = (state && state.pending) || []; recent = (state && state.recent) || []; },
-    snapshot() { return {pending, recent}; },
+    restore(state) { pending = (state && state.pending) || []; recent = (state && state.recent) || []; nearSeen = (state && state.nearSeen) || []; },
+    snapshot() { return {pending, recent, nearSeen}; },
     flush() { for (const st of Object.values(S)) closeBar(st); },
   };
 }
