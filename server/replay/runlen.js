@@ -47,9 +47,6 @@ if (!coinsWithLegs.length) console.log("  (not enough minute data yet)");
 // across the day: legs by UTC hour
 const byHour = {}; for (const p of coinsWithLegs) for (const l of legs[p]) { const h = new Date(l.from * 60000).getUTCHours(); (byHour[h] = byHour[h] || []).push(l); }
 const hrs = Object.keys(byHour).map(Number).sort((a, b) => a - b);
-if (hrs.length) { console.log("\nRUN LENGTHS THROUGH THE DAY (all coins; leg grouped by the UTC hour it started)");
-  console.log("  hour UTC".padEnd(12) + "legs".padStart(5) + "  med min  med gain%");
-  for (const h of hrs) console.log("  " + String(h).padStart(2, "0") + ":00".padEnd(7) + String(byHour[h].length).padStart(5) + f1(pct(byHour[h].map(x => x.mins), 0.5)).padStart(10) + f1(pct(byHour[h].map(x => x.gain), 0.5)).padStart(11)); }
 
 // 2. flags
 const flags = read("flags.csv").filter(r => r.chg_15m_pct !== "" && r.chg_15m_pct != null), seen = new Set(), rows = [];
@@ -78,10 +75,11 @@ if (eps.length >= 8) { const mid = eps[Math.floor(eps.length / 2)].t, h1 = eps.f
     const a = h1.filter(fn), b = h2.filter(fn); console.log("  " + name.padEnd(14) + "half 1: " + (a.length ? `n=${a.length} mean ${mean(a.map(r => r.n15)).toFixed(2)}%` : "n=0") + "   half 2: " + (b.length ? `n=${b.length} mean ${mean(b.map(r => r.n15)).toFixed(2)}%` : "n=0")); } }
 // time of day: flag episodes by UTC hour (Central = UTC-6 in winter) and by session
 const hourOf = r => new Date(r.t).getUTCHours();
-console.log("\nFLAG EPISODES BY HOUR OF DAY (UTC; Central is 6 hours earlier). Few episodes per hour on one day: do not read as a pattern.");
-console.log("  hour UTC".padEnd(12) + "n".padStart(4) + "  mean net15  win%");
-for (let h = 0; h < 24; h++) { const s = eps.filter(r => hourOf(r) === h); if (!s.length) continue;
-  console.log("  " + String(h).padStart(2, "0") + ":00".padEnd(7) + String(s.length).padStart(4) + (mean(s.map(r => r.n15)).toFixed(2) + "%").padStart(12) + (Math.round(100 * s.filter(r => r.n15 > 0).length / s.length) + "%").padStart(6)); }
+console.log("\nBY HOUR OF DAY (UTC; Central is 6 hours earlier). Episodes = flag episodes that fired that hour; runs = up-legs (all coins) that started that hour.");
+console.log("Few per hour on one day: do not read as a pattern.");
+console.log("  hour UTC".padEnd(12) + "eps".padStart(4) + "  mean net15  win%" + "  runs".padStart(7) + "  med run min  med run gain%");
+for (let h = 0; h < 24; h++) { const s = eps.filter(r => hourOf(r) === h), L = byHour[h] || []; if (!s.length && !L.length) continue;
+  console.log("  " + String(h).padStart(2, "0") + ":00".padEnd(7) + String(s.length).padStart(4) + (s.length ? (mean(s.map(r => r.n15)).toFixed(2) + "%").padStart(12) + (Math.round(100 * s.filter(r => r.n15 > 0).length / s.length) + "%").padStart(6) : "".padStart(18)) + String(L.length).padStart(7) + (L.length ? f1(pct(L.map(x => x.mins), 0.5)).padStart(13) + f1(pct(L.map(x => x.gain), 0.5)).padStart(15) : "")); }
 const SESS = [["00-08Z (Asia)", h => h < 8], ["08-13Z (Europe)", h => h >= 8 && h < 13], ["13-21Z (US)", h => h >= 13 && h < 21], ["21-24Z (late US)", h => h >= 21]];
 console.log("\nBY SESSION (UTC hours; labels are rough)");
 console.log("  session".padEnd(22) + "n".padStart(4) + "  mean net15  win%  med run min  med run gain%");
