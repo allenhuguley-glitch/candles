@@ -1,2 +1,3 @@
 time_utc,started_utc,uptime_s,reconnects,backfills,sleeps,pending_flags,open_positions,trades_per_min,btc_last_trade_age_s
 2026-12-02T05:45:53Z,2026-12-02T05:43:40Z,133,0,1,0,0,0,BTC:512.6;ETC:0.0;FIGHT:85.5;ADA:6.8;HYPE:12.2;VVV:1.4,0
+2026-12-02T05:54:25Z,2026-12-02T05:46:11Z,494,0,1,0,0,1,BTC:532.4;ETC:3.4;FIGHT:51.0;ADA:17.1;HYPE:38.2;VVV:3.5,0
