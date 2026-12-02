@@ -269,6 +269,22 @@ const catRows = CATS.map(c => {
 const totalW = M.reduce((s, m) => s + m.weight, 0), scoredW = M.filter(m => m.score != null).reduce((s, m) => s + m.weight, 0);
 const overall = scoredW ? M.filter(m => m.score != null).reduce((s, m) => s + m.score * m.weight, 0) / scoredW : null;
 const evidence = scoredW / totalW;
+// Four pillars so that clean data and fast fills cannot hide losing trades. Same metrics, same weights; only grouped differently.
+const PILLARS = {Detection: ["Detection", "Timing/Edge", "Filters"], Trading: ["Paper vs control", "Exits"], Execution: ["Execution"], Reliability: ["Data quality", "Coverage/uptime", "Operations"]};
+const pillarRows = Object.entries(PILLARS).map(([name, cats]) => {
+  const ms = M.filter(m => cats.includes(m.cat)), W = ms.reduce((s, m) => s + m.weight, 0), sc = ms.filter(m => m.score != null), Ws = sc.reduce((s, m) => s + m.weight, 0);
+  return {name, cats, weight: W, scoredWeight: Ws, score: Ws ? sc.reduce((s, m) => s + m.score * m.weight, 0) / Ws : null};
+});
+// Trading gate: the overall may not look good while the trades lose. FAIL = mean net per trade below 0 (P2) or profit factor below 1 (P4), each on its own minimum sample; NOT MEASURED = neither has enough trades.
+const mById = id => M.find(m => m.id === id);
+const gateP2 = mById("P2"), gateP4 = mById("P4");
+const gateBad = [];
+if (gateP2 && gateP2.value != null && gateP2.value < 0) gateBad.push("mean net per trade " + gateP2.shown);
+if (gateP4 && gateP4.value != null && gateP4.value < 1) gateBad.push("profit factor " + gateP4.shown);
+const gateMeasured = (gateP2 && gateP2.value != null) || (gateP4 && gateP4.value != null);
+const gate = !gateMeasured ? "NOT MEASURED" : gateBad.length ? "FAIL" : "PASS";
+const GATE_CAP = 40;
+const overallGated = overall == null ? null : gate === "FAIL" ? Math.min(overall, GATE_CAP) : overall;
 const conf = evidence >= 0.7 ? "OK" : evidence >= 0.4 ? "LOW" : "PROVISIONAL (mostly data-health metrics; edge not measurable yet)";
 
 // ---------------------------------------------------------------- report
@@ -279,9 +295,15 @@ push(HOURS ? `Run hours ${HOURS.label}: rows outside them are not scored.` : `Ru
 push(`Run ${new Date().toISOString().slice(0, 16)}Z on \`${path.resolve(dir)}\``);
 push(`Data: ${flags.length} flags (${done.length} with 15-min outcome, ${liveF.length} live, ${nEpDone} independent episodes), ${trades.length} paper-trade rows (${sig.length} distinct flag trades, ${ctl.length} control), ${minRows.length} minute rows in ${minFiles.length} file(s), ${tMin ? new Date(tMin * 1000).toISOString().slice(0, 16) + "Z to " + new Date(tMax * 1000).toISOString().slice(0, 16) + "Z" : "no span"} (${f2(spanMin, 0)} min).`);
 push("");
-push(`## Overall score: ${overall == null ? "n/a" : overall.toFixed(0)} / 100 - confidence ${conf}`);
+push(`## Overall score: ${overallGated == null ? "n/a" : overallGated.toFixed(0)} / 100 - confidence ${conf}`);
+push(`Trading gate: **${gate}**${gate === "FAIL" ? " (" + gateBad.join("; ") + "); the overall is capped at " + GATE_CAP + " while it fails (ungated average " + overall.toFixed(0) + ")" : gate === "NOT MEASURED" ? " (not enough paper trades for P2 or P4 yet; the overall is not capped, so read it as data health only)" : ""}.`);
+push("");
+push("| Pillar | Weight | Scored weight | Score |"); push("|---|---|---|---|");
+for (const c of pillarRows) push(`| ${c.name} | ${c.weight} | ${c.scoredWeight} | ${c.score == null ? "insufficient data" : c.score.toFixed(0)} |`);
+push("");
 push(`Evidence: ${(evidence * 100).toFixed(0)}% of the total weight had enough data to score. The overall is the weighted average of the scored metrics only.`);
 push("");
+push("By category:"); push("");
 push("| Category | Weight | Scored weight | Score |"); push("|---|---|---|---|");
 for (const c of catRows) push(`| ${c.cat} | ${c.weight} | ${c.scoredWeight} | ${c.score == null ? "insufficient data" : c.score.toFixed(0)} |`);
 push("");
@@ -328,9 +350,9 @@ fs.writeFileSync(OUT, report); console.log(report);
 
 // history line
 if (!argv.includes("--no-history")) {
-  const head = "run_utc,folder,flags,episodes,trades,minute_rows,span_min,overall,evidence_pct," + CATS.map(c => c.replace(/\W+/g, "_")).join(",") + "," + M.map(m => m.id).join(",");
+  const head = "run_utc,folder,flags,episodes,trades,minute_rows,span_min,overall,evidence_pct," + CATS.map(c => c.replace(/\W+/g, "_")).join(",") + ",pillar_" + pillarRows.map(c => c.name).join(",pillar_") + ",trading_gate,overall_gated," + M.map(m => m.id).join(",");
   const line = [new Date().toISOString().slice(0, 19) + "Z", path.basename(path.resolve(dir)), flags.length, nEpDone, trades.length, minRows.length, f2(spanMin, 0), overall == null ? "" : overall.toFixed(1), (evidence * 100).toFixed(0),
-    ...catRows.map(c => c.score == null ? "" : c.score.toFixed(0)), ...M.map(m => m.score == null ? "" : m.score)].join(",");
+    ...catRows.map(c => c.score == null ? "" : c.score.toFixed(0)), ...pillarRows.map(c => c.score == null ? "" : c.score.toFixed(0)), gate, overallGated == null ? "" : overallGated.toFixed(1), ...M.map(m => m.score == null ? "" : m.score)].join(",");
   if (!fs.existsSync(HIST)) fs.writeFileSync(HIST, head + "\n");
   else {                                                   // metrics were added since an older run: re-write old rows under the new header (blank where a column did not exist)
     const old = fs.readFileSync(HIST, "utf8").split(/\r?\n/).filter(Boolean), oh = old[0].split(",");
