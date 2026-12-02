@@ -1,0 +1,24 @@
+{
+  "coins": ["BTC-USD", "ETC-USD", "FIGHT-USD", "ADA-USD", "HYPE-USD", "VVV-USD"],
+  "logDir": "~/candles-logs",
+  "logsBranch": "logs",
+  "repoUrl": "",
+  "push": true,
+  "pushEveryMin": 15,
+  "fees": {"taker": 0.9, "maker": 0.5},
+  "paper": {
+    "enabled": true,
+    "startCash": 1000,
+    "spend": 100,
+    "maxOpen": 3,
+    "targetPct": 3,
+    "stopPct": 2,
+    "maxHoldMin": 15,
+    "exitOnBearish": true,
+    "minHoldS": 20,
+    "entryDelayS": 2,
+    "entryMaxWaitS": 60,
+    "controlEveryMin": 30,
+    "slipPct": 0.05
+  }
+}

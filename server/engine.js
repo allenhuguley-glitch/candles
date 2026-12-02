@@ -1,0 +1,172 @@
+"use strict";
+/* Coin Candles server engine.
+   A Node port of the app's (index.html) trade-flow rules, so the logger sees exactly what the app sees:
+   pump flags (Early / Confirmed), the Fast and Building lean meters, and the flag outcome tracking.
+   Time is passed in as seconds ("now"), never read from a clock, so the same code runs live and on replays.
+   server/test/parity.js checks it against the real app on recorded trades; if you change a rule in index.html, change it here too. */
+
+const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// ---- constants copied from index.html ----
+const RECENT_S = 10, BASELINE_S = 60, VOL_ACCEL = 1.8, VOL_MIN_TRADES = 6, VOL_TYPICAL = 10;
+const MOVE_PCT = 0.10;
+const PUMP_BUY = 0.7, PUMP_SPAN = 20, PUMP_MULT = 3.3, PUMP_FLOOR = 0.01, PUMP_CONF = 0.7, PUMP_COOL = 60;
+const FAST = {k: "fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4};
+const BUILD = {k: "slow", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20};
+const CUE_ON = -0.30, CUE_OFF = -0.15;                       // Building "bearish" at or below -0.30
+const FL_H = [60, 300, 900], FL_GAP = 600, DEDUP_S = 30;     // outcome horizons (s), feed-gap limit (s), duplicate window (s)
+
+function newState(prod) {
+  return {prod, price: null, bid: 0, ask: 0, first: null, lastT: -1e9, flow: [], tape: [], hist: [], p5: [], lean: {}, pump: {}, bar: null, fastNow: null, buildNow: null};
+}
+
+function createEngine(hooks = {}) {
+  const S = {};
+  let pending = [];            // flags still waiting for their 15-minute outcome
+  let recent = [];             // [{prod, lvl, w}] recent flag keys, so a replay never logs the same flag twice
+  const coin = prod => S[prod] || (S[prod] = newState(prod));
+
+  // ---- meters ----
+  function leanAt(st, now, H) {
+    const parts = [], tape = st.tape, cut = now - H.flowS;
+    let tot = 0, buys = 0, n = 0;
+    for (let i = tape.length - 1; i >= 0 && tape[i].t >= cut; i--) { n++; tot += tape[i].size; if (tape[i].side === "buy") buys += tape[i].size; }
+    if (n >= H.minN && tot > 0) parts.push((buys / tot - 0.5) * 2);
+    const h = st.hist, old = h.find(x => x.t >= now - H.moveS), last = h[h.length - 1];
+    if (old && last && last.t - old.t >= H.minSpan) parts.push(Math.max(-1, Math.min(1, (last.p / old.p - 1) * 100 / (MOVE_PCT * 3 * Math.sqrt(H.moveS / 60)))));
+    if (!parts.length) return null;
+    const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = st.lean[H.k], dt = m ? now - m.t : 0;
+    st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / H.tau)) : raw, t: now};
+    return st.lean[H.k].v;
+  }
+
+  // ---- volume ----
+  function volStats(st, now) {
+    if (st.first == null || now - st.first < RECENT_S + BASELINE_S) return null;
+    const cut = now - RECENT_S, recentF = st.flow.filter(f => f.t >= cut), old = st.flow.filter(f => f.t < cut);
+    const prior = old.reduce((a, f) => a + f.size, 0);
+    if (prior <= 0) return {ratio: null, recentN: recentF.length, heavy: false};
+    const med = median(old.map(f => f.size)), recentVol = recentF.reduce((a, f) => a + f.size, 0);
+    const base = Math.max(prior / BASELINE_S, med * 0.5 / RECENT_S);
+    const ratio = recentVol / RECENT_S / base;
+    const heavy = ratio >= VOL_ACCEL && recentF.length >= VOL_MIN_TRADES && recentVol >= VOL_TYPICAL * med;
+    return {ratio, recentN: recentF.length, heavy};
+  }
+  const volAccelerating = (st, now) => !!(volStats(st, now) || {}).heavy;
+
+  // ---- pump flags (Early / Confirmed) ----
+  function pumpCheck(st, now, live) {
+    const tp = st.tape; if (tp.length < 28) return;
+    const a = tp.slice(-8), mv = a[7].p / a[0].p - 1;
+    if (mv < PUMP_FLOOR * PUMP_CONF || a[7].t - a[0].t > PUMP_SPAN) return;
+    let tot = 0, buys = 0; for (const q of a) { tot += q.size; if (q.side === "buy") buys += q.size; }
+    if (!(tot > 0 && buys / tot >= PUMP_BUY)) return;
+    const mvs = []; for (let i = 7; i < tp.length; i++) if (tp[i].t >= now - 100) mvs.push(Math.abs(tp[i].p / tp[i - 7].p - 1));
+    const J = Math.max(PUMP_FLOOR, PUMP_MULT * median(mvs)), P = st.pump;
+    const mark = lvl => {
+      if (now - (P[lvl] ? P[lvl].t : -1e9) >= PUMP_COOL) { P[lvl] = {t: now, mv: mv * 100, buy: buys / tot * 100, J: J * 100}; flagLog(st, lvl, a[7].p, now, P[lvl], live); }
+    };
+    if (mv >= J) mark("early");
+    if (mv >= PUMP_CONF * J && volAccelerating(st, now)) {
+      let hi = 0; for (const h of st.hist) if (h.t >= now - 120 && h.p > hi) hi = h.p;
+      if (a[7].p >= hi * 0.999) mark("conf");
+    }
+  }
+
+  // price change over the last `sec` seconds, from the 5-second samples
+  function moveOver(st, now, sec) {
+    const q = st.p5; if (!q.length || st.price == null) return null;
+    const old = q.find(x => x.t >= now - sec - 3); if (!old || now - old.t < sec * 0.6) return null;
+    return (st.price / old.p - 1) * 100;
+  }
+  function btcContext(now) {
+    const b = S["BTC-USD"]; if (!b || b.price == null) return null;
+    const m5 = moveOver(b, now, 300), m15 = moveOver(b, now, 900);
+    return {m5: m5 == null ? null : +m5.toFixed(3), m15: m15 == null ? null : +m15.toFixed(3), bl: b.buildNow == null ? null : +b.buildNow.toFixed(2)};
+  }
+
+  // ---- flag log (same dedup and outcome rules as the app) ----
+  function flagLog(st, lvl, p, now, f, live) {
+    const w = Math.round(now * 1000);
+    if (recent.some(e => e.prod === st.prod && e.lvl === lvl && Math.abs(e.w - w) < DEDUP_S * 1000)) return;      // replayed by a backfill
+    recent.push({prod: st.prod, lvl, w}); recent = recent.filter(e => e.w > w - 7200e3);
+    const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
+    const e = {prod: st.prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
+      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+    pending.push(e);
+    if (hooks.onFlag) hooks.onFlag(e, !!live);
+  }
+  function flagTrack(st, price, now, isTrade) {
+    if (!pending.length) return;
+    const w = now * 1000;
+    for (const e of pending) {
+      if (e.done || e.prod !== st.prod || w <= e.lt) continue;
+      const gap = w - e.lt > FL_GAP * 1000;                       // we were away longer than a backfill can cover
+      for (let i = 0; i < FL_H.length; i++) {
+        const due = e.w + FL_H[i] * 1000;
+        if (e.r[i] == null && w >= due) e.r[i] = gap ? false : e.last;     // price standing at the horizon = last trade before it
+      }
+      if (isTrade && !gap && w <= e.w + FL_H[2] * 1000) { if (price > e.hi) e.hi = price; if (price < e.lo) e.lo = price; }
+      if (isTrade) e.last = price;
+      e.lt = w;
+      if (e.r.every(x => x != null)) { e.done = true; if (hooks.onFlagDone) hooks.onFlagDone(e); }
+    }
+    pending = pending.filter(e => !e.done);
+  }
+
+  // ---- minute bars (for the minute CSV) ----
+  function closeBar(st) {
+    const b = st.bar; if (!b) return; st.bar = null;
+    if (hooks.onMinute && b.n > 0) hooks.onMinute({prod: st.prod, m: b.m, o: b.o, h: b.h, l: b.l, c: b.c, n: b.n, buyPct: b.tot > 0 ? b.buy / b.tot * 100 : null,
+      fast: st.fastNow, build: st.buildNow});
+  }
+
+  // ---- feeding trades in ----
+  // tk: {t (seconds), p, size, side ("buy"/"sell" = the taker's side), bid, ask}
+  function ingest(prod, tk, live) {
+    const st = coin(prod), t = Math.max(tk.t, st.lastT); st.lastT = t;
+    if (st.first == null) st.first = t;
+    st.price = tk.p; if (tk.bid > 0) st.bid = tk.bid; if (tk.ask > 0) st.ask = tk.ask;
+    const m = Math.floor(t / 60) * 60;
+    if (st.bar && st.bar.m !== m) closeBar(st);
+    if (!st.bar) st.bar = {m, o: tk.p, h: tk.p, l: tk.p, c: tk.p, n: 0, buy: 0, tot: 0};
+    const b = st.bar; b.c = tk.p; if (tk.p > b.h) b.h = tk.p; if (tk.p < b.l) b.l = tk.p; b.n++;
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) { const d = tk.size * tk.p; b.tot += d; if (tk.side === "buy") b.buy += d; }
+    // state, exactly as updateState in the app
+    st.hist.push({t, p: tk.p}); while (st.hist.length && st.hist[0].t < t - 200) st.hist.shift();
+    if (!st.p5.length || t - st.p5[st.p5.length - 1].t >= 5) { st.p5.push({t, p: tk.p}); while (st.p5[0].t < t - 1900) st.p5.shift(); }
+    if (tk.size > 0) st.flow.push({t, size: tk.size, side: tk.side});
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) {
+      st.tape.push({t, size: tk.size, side: tk.side, p: tk.p});
+      while (st.tape.length && (st.tape[0].t < t - 320 || st.tape.length > 8000)) st.tape.shift();
+    }
+    while (st.flow.length && st.flow[0].t < t - (RECENT_S + BASELINE_S)) st.flow.shift();
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) pumpCheck(st, t, live);
+    flagTrack(st, tk.p, t, true);
+    if (hooks.onTrade) hooks.onTrade(prod, {t, p: tk.p, size: tk.size, side: tk.side, bid: st.bid, ask: st.ask}, !!live);
+  }
+
+  // Once a second: advance the meters (like the app's warm-up does), follow flags on quiet coins, close finished minutes.
+  function tick(now, live) {
+    for (const st of Object.values(S)) {
+      if (st.first == null) continue;
+      st.fastNow = leanAt(st, now, FAST); st.buildNow = leanAt(st, now, BUILD);
+      flagTrackQuiet(st, now);
+      if (st.bar && now >= st.bar.m + 60) closeBar(st);
+    }
+    if (hooks.onTick) hooks.onTick(now, !!live);
+  }
+  function flagTrackQuiet(st, now) { flagTrack(st, st.price, now, false); }
+
+  return {
+    S, coin, ingest, tick, leanAt, FAST, BUILD, btcContext,
+    build: prod => { const st = S[prod]; return st ? st.buildNow : null; },
+    pending: () => pending,
+    recentKeys: () => recent,
+    restore(state) { pending = (state && state.pending) || []; recent = (state && state.recent) || []; },
+    snapshot() { return {pending, recent}; },
+    flush() { for (const st of Object.values(S)) closeBar(st); },
+  };
+}
+
+module.exports = {createEngine, median, FL_H, FL_GAP, CUE_ON, CUE_OFF, PUMP_COOL};
