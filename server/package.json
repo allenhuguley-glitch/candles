@@ -1,7 +1,0 @@
-{
-  "name": "coin-candles-logger",
-  "private": true,
-  "description": "Coin Candles flag logger and paper trader (Node 22+, no dependencies)",
-  "engines": {"node": ">=22"},
-  "scripts": {"start": "node logger.js", "check": "node logger.js --check", "test": "node test/sim.js"}
-}
