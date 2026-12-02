@@ -79,7 +79,7 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   s2.appendTrade({lane: "early", prod: "X-USD", lvl: "early", entryT: 1764700000, entryPx: 1, exitT: 1764700100, exitPx: 1, reason: "time", qty: 1, heldS: 100, feeIn: 0, feeOut: 0, grossPct: 0, netUsd: 0, netPct: 0, mfePct: 0, maePct: 0, bl: 0, btcBl: 0, cash: 1000});
   const last = (f, col) => { const r = rd(f), h = r[0].split(","); return r[r.length - 1].split(",")[h.indexOf(col || "rules")]; };
   check("A flag is stamped when it fires: its finished row keeps that set even if the rules changed meanwhile", mid === "r1" && last("flags-open.csv") === "r1" && last("flags.csv") === "r1");
-  s2.appendFlag(Object.assign({}, e, {b0: 100, rb: [100.1, 100.5, 99]}));
+  s2.appendFlag(Object.assign({}, e, {w: e.w + 5000, b0: 100, rb: [100.1, 100.5, 99]}));
   check("Bitcoin's move after the flag lands in btc_chg_1m/5m/15m_pct; a flag without Bitcoin prices leaves them empty", last("flags.csv", "btc_chg_1m_pct") === "0.100" && last("flags.csv", "btc_chg_5m_pct") === "0.500" && last("flags.csv", "btc_chg_15m_pct") === "-1.000" && rd("flags.csv").slice(-2)[0].endsWith(",,,"));
   check("Signals and trades carry the set in force when written", last("signals.csv") === "r2" && last("paper-trades.csv") === "r2");
   check("rules-history.csv: first start recorded once, a restart with nothing changed adds nothing", rulesReg.record(s, info) === "first_record" && rulesReg.record(s, info) === null && rd("rules-history.csv").length === 2);
