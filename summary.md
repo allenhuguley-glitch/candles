@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-02T06:09:52Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-02T06:13:49Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -47,15 +47,25 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-b | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-bb | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
-| control | 15 | 13% | -23.31 | -1.55 | -1.86 | 2 | 1 | 9 | 3 |
-| early | 1 | 0% | -1.50 | -1.50 | -1.50 | 0 | 0 | 1 | 0 |
+| control | 18 | 11% | -28.57 | -1.59 | -1.85 | 2 | 1 | 12 | 3 |
+| early | 2 | 0% | -5.64 | -2.82 | -2.82 | 0 | 1 | 1 | 0 |
+| early-b | 1 | 0% | -4.14 | -4.14 | -4.14 | 0 | 1 | 0 | 0 |
 | **Last 24 hours** | | | | | | | | | |
 | conf | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-b | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
 | conf-bb | 3 | 67% | -0.66 | -0.22 | +1.58 | 2 | 1 | 0 | 0 |
-| control | 15 | 13% | -23.31 | -1.55 | -1.86 | 2 | 1 | 9 | 3 |
-| early | 1 | 0% | -1.50 | -1.50 | -1.50 | 0 | 0 | 1 | 0 |
+| control | 18 | 11% | -28.57 | -1.59 | -1.85 | 2 | 1 | 12 | 3 |
+| early | 2 | 0% | -5.64 | -2.82 | -2.82 | 0 | 1 | 1 | 0 |
+| early-b | 1 | 0% | -4.14 | -4.14 | -4.14 | 0 | 1 | 0 | 0 |
 
-25 lane rows are 19 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+30 lane rows are 23 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+
+## What each lane blocked vs bought (change after 15 min, before fees)
+
+| Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
+|---|---|---|---|---|---|
+| early-bb | 0 (0) | n/a | 1 (0) | n/a | btc_bearish 1 |
+| early | 1 (0) | n/a | 0 (0) | n/a | none |
+| early-b | 1 (0) | n/a | 0 (0) | n/a | none |
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).
