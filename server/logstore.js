@@ -69,11 +69,34 @@ function createStore(cfg, log) {
       fix(r.grossPct, 3), fix(r.netUsd, 4), fix(r.netPct, 3), fix(r.mfePct, 3), fix(r.maePct, 3), fix(r.bl, 2), fix(r.btcBl, 2), fix(r.cash, 2)].join(",") + "\n");
     dirtyFiles = true;
   }
+  // A minute cut in two by a stop and start gives two rows for the same coin: merge them (open of the first, high/low across both,
+  // close of the second, trades added, buy share weighted by trades, meters from the second).
+  function mergeRows(a, b) {
+    const x = a.split(","), y = b.split(","), na = +x[6] || 0, nb = +y[6] || 0, pick = (p, q, f) => (p === "" ? q : q === "" ? p : String(+f(+p, +q).toPrecision(10)));
+    const bp = x[7] === "" ? y[7] : y[7] === "" ? x[7] : ((+x[7] * na + +y[7] * nb) / Math.max(1, na + nb)).toFixed(1);
+    return [x[0], x[1], x[2] !== "" ? x[2] : y[2], pick(x[3], y[3], Math.max), pick(x[4], y[4], Math.min), y[5] !== "" ? y[5] : x[5], na + nb, bp, y[8] !== "" ? y[8] : x[8], y[9] !== "" ? y[9] : x[9]].join(",");
+  }
+  function dedupeMinuteFile(f) {                            // returns {lines (head + rows), index: Map key -> position}; rewrites the file if it had duplicates
+    let txt; try { txt = fs.readFileSync(f, "utf8"); } catch (e) { return null; }
+    const lines = txt.split("\n").filter(Boolean), head = lines.shift() || MIN_HEAD, rows = [], idx = new Map(); let merged = false;
+    for (const l of lines) {
+      const c = l.split(","); if (c.length !== 10) { rows.push(l); continue; }
+      const k = c[0] + "|" + c[1];
+      if (idx.has(k)) { rows[idx.get(k)] = mergeRows(rows[idx.get(k)], l); merged = true; } else { idx.set(k, rows.length); rows.push(l); }
+    }
+    if (merged) fs.writeFileSync(f, [head, ...rows].join("\n") + "\n");
+    return {rows, idx};
+  }
+  const minuteIdx = {};
   function appendMinute(r) {
-    const day = iso(r.m).slice(0, 10), f = ensureHead(`minute-${day}.csv`, MIN_HEAD);
-    fs.appendFileSync(f, [iso(r.m), r.prod, num(r.o), num(r.h), num(r.l), num(r.c), r.n, fix(r.buyPct, 1), fix(r.fast, 2), fix(r.build, 2)].join(",") + "\n");
+    const day = iso(r.m).slice(0, 10), name = `minute-${day}.csv`, f = ensureHead(name, MIN_HEAD);
+    const row = [iso(r.m), r.prod, num(r.o), num(r.h), num(r.l), num(r.c), r.n, fix(r.buyPct, 1), fix(r.fast, 2), fix(r.build, 2)].join(",");
+    const m = minuteIdx[name] || (minuteIdx[name] = dedupeMinuteFile(f) || {rows: [], idx: new Map()}), k = iso(r.m) + "|" + r.prod;
+    if (m.idx.has(k)) { m.rows[m.idx.get(k)] = mergeRows(m.rows[m.idx.get(k)], row); fs.writeFileSync(f, [MIN_HEAD, ...m.rows].join("\n") + "\n"); }
+    else { m.idx.set(k, m.rows.length); m.rows.push(row); fs.appendFileSync(f, row + "\n"); }
     dirtyFiles = true;
   }
+  try { for (const n of fs.readdirSync(dir)) if (/^minute-\d{4}-\d{2}-\d{2}\.csv$/.test(n)) { const fp = path.join(dir, n); const m = dedupeMinuteFile(fp); if (m) minuteIdx[n] = m; } } catch (e) {}   // tidy duplicates left by earlier stops and starts
 
   const stateFile = path.join(stateDir, "state.json");
   function saveState(obj) {

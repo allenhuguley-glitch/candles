@@ -20,6 +20,7 @@
     "entryMaxWaitS": 60,
     "controlEveryMin": 10,
     "controlMaxOpen": 6,
+    "controlPoolH": 12,
     "slipPct": 0.05
   }
 }

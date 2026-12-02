@@ -131,9 +131,10 @@ diffMetric("F3", "Confirmed vs Early", 2, "median net 15m move Confirmed minus E
 
 // ---- Paper vs control
 const tStat = (a, b) => { const sa = sd(a), sb = sd(b); if (sa == null || sb == null) return null; const se = Math.sqrt(sa * sa / a.length + sb * sb / b.length); return se > 0 ? (mean(a) - mean(b)) / se : null; };
-const sigNet = sig.map(t => t.net), ctlNet = ctl.map(t => t.net);
-const p1 = add("Paper vs control", "P1", "Signal trades minus control trades (mean net %)", 9, "mean net_pct of de-duplicated flag trades minus mean net_pct of control; needs 30 signal and 30 control trades; 0 pts at -1, 50 at 0, 100 at +1.5; capped at 60 if |Welch t| < 1.0 (not separable from luck)",
-  30, Math.min(sig.length, ctl.length), () => mean(sigNet) - mean(ctlNet), v => { let s = lin(v, -1, 1.5); const t = tStat(sigNet, ctlNet); if (t != null && Math.abs(t) < 1.0) s = Math.min(s, 60); return s; }, v => sg(v) + " pts (t=" + f2(tStat(sigNet, ctlNet), 1) + ")");
+const sigCoins = new Set(sig.map(t => t.prod)), ctlSame = ctl.filter(t => sigCoins.has(t.prod));     // control trades on coins that also had flag trades
+const sigNet = sig.map(t => t.net), ctlNet = ctlSame.map(t => t.net);
+const p1 = add("Paper vs control", "P1", "Signal trades minus control trades (mean net %)", 9, "mean net_pct of de-duplicated flag trades minus mean net_pct of control trades on the same coins; needs 30 signal and 30 control trades; 0 pts at -1, 50 at 0, 100 at +1.5; capped at 60 if |Welch t| < 1.0 (not separable from luck)",
+  30, Math.min(sig.length, ctlSame.length), () => mean(sigNet) - mean(ctlNet), v => { let s = lin(v, -1, 1.5); const t = tStat(sigNet, ctlNet); if (t != null && Math.abs(t) < 1.0) s = Math.min(s, 60); return s; }, v => sg(v) + " pts (t=" + f2(tStat(sigNet, ctlNet), 1) + ")");
 add("Paper vs control", "P2", "Mean net per flag trade", 4, "mean net_pct, de-duplicated flag trades; 0 pts at -1.5, 100 at +1.5; needs 30", 30, sig.length, () => mean(sigNet), v => lin(v, -1.5, 1.5), v => sg(v) + "%");
 add("Paper vs control", "P3", "Win rate after fees", 3, "share net_usd > 0; 0 pts at 35%, 100 at 65%; needs 30", 30, sig.length, () => sig.filter(t => t.usd > 0).length / sig.length, v => lin(v, 0.35, 0.65), pc);
 add("Paper vs control", "P4", "Profit factor", 4, "sum(wins $)/sum(losses $); 0 pts at 0.8, 100 at 1.5; needs 30", 30, sig.length, () => { const w = sig.filter(t => t.usd > 0).reduce((s, t) => s + t.usd, 0), l = -sig.filter(t => t.usd < 0).reduce((s, t) => s + t.usd, 0); return l > 0 ? w / l : (w > 0 ? 5 : null); }, v => lin(v, 0.8, 1.5), v => f2(v));

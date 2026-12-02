@@ -13,6 +13,8 @@ Adopt only if ALL hold: (1) at least 30 independent episodes (>= 15 per arm for 
 ## Status
 Built and merged (PR #24): changes 2, 3, 4, 12 and 13. The scorecard now reads their files: `flags-open.csv`, `signals.csv`, `heartbeat.csv` (metrics X1-X5 Execution, Q7, F4, F5, C4, C5, C6, O5). Still open: 1 (uptime, your habit), 5-7 and 9-11 (need data), 8 (add active coins).
 
+Also fixed after the first live data: the control lane now buys only coins that flagged in the last 12 h (a quiet coin can't reach +3% and only added fee drag), P1 compares against control trades on the same coins as the flag trades, minute rows cut by a restart are merged, and start.command recovers from a hand-edited config.json.
+
 ## Ranked changes
 
 | # | Change | Metric(s) it should move | Expected effect | How to test | Overfit risk | Adopt when |

@@ -67,7 +67,7 @@ Building turning bearish after 20 s, or 15 minutes. The numbers are a first gues
 
 ## Settings
 
-Defaults are in `server/config.json`. To change something, copy only the lines you want to change into `server/config.local.json` (never overwritten by updates), for example:
+Defaults are in `server/config.json`. To change something, copy only the lines you want to change into `server/config.local.json` (never overwritten by updates; do not edit `config.json` itself, that blocks the automatic update), for example:
 
 ```
 { "coins": ["BTC-USD", "ETC-USD", "FIGHT-USD"], "paper": { "spend": 50, "targetPct": 4 } }
