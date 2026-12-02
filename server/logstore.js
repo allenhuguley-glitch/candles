@@ -45,11 +45,40 @@ function git(dir, args, opts = {}) {
   });
 }
 
+// One logger at a time per logs folder: a lock file holding the process id. A lock whose process is gone (crash, restart of the Mac) is taken over.
+function acquireLock(cfg) {
+  const dir = path.resolve(expand(cfg.logDir)), stateDir = path.join(dir, ".state"), f = path.join(stateDir, "logger.lock");
+  fs.mkdirSync(stateDir, {recursive: true});
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+  for (let i = 0; i < 2; i++) {
+    try { fs.writeFileSync(f, String(process.pid), {flag: "wx"}); break; }
+    catch (e) {
+      if (e.code !== "EEXIST") return {ok: false, note: "could not create the lock file: " + e.message};
+      const pid = parseInt(fs.readFileSync(f, "utf8"), 10);
+      if (pid && pid !== process.pid && alive(pid)) return {ok: false, pid, note: `another logger is already running (process ${pid}) and uses the same logs folder`};
+      try { fs.unlinkSync(f); } catch (x) { /* raced */ }
+      if (i === 1) return {ok: false, note: "could not take over a stale lock file"};
+    }
+  }
+  const release = () => { try { if (parseInt(fs.readFileSync(f, "utf8"), 10) === process.pid) fs.unlinkSync(f); } catch (e) { /* gone */ } };
+  process.on("exit", release);
+  return {ok: true, release, file: f};
+}
+
 function createStore(cfg, log) {
   const dir = path.resolve(expand(cfg.logDir)), stateDir = path.join(dir, ".state");
   fs.mkdirSync(stateDir, {recursive: true});
   const ensureHead = (file, head) => { const f = path.join(dir, file); if (!fs.existsSync(f)) fs.writeFileSync(f, head + "\n"); return f; };
   let dirtyFiles = false;
+  // Safety net: a flag, near-miss, missed move, open row or paper trade whose first `cols` cells already exist in the file is not written twice
+  // (two loggers or a replayed state once finished the same flag twice). The key is time, coin and level (for trades: lane, coin, flag, entry time).
+  const seen = {};
+  const uniq = cols => (f, text) => {
+    const key = l => l.split(",").slice(0, cols).join(","), name = path.basename(f);
+    if (!seen[name]) { seen[name] = new Set(); try { for (const l of fs.readFileSync(f, "utf8").split("\n").slice(1)) if (l) seen[name].add(key(l)); } catch (e) { /* new file */ } }
+    const k = key(text); if (seen[name].has(k)) return; seen[name].add(k);
+    fs.appendFileSync(f, text);
+  };
   // Older files have a shorter header: give them the current header and pad their rows, so old and new rows line up
   // (rows made before a column existed keep that cell empty).
   const UPGRADES = {"flags-open.csv": [OPEN_HEAD_V1, OPEN_HEAD_V2, OPEN_HEAD_V3], "flags.csv": [FLAG_HEAD_V1, FLAG_HEAD_V2], "paper-trades.csv": [TRADE_HEAD_V1, TRADE_HEAD_V2], "signals.csv": [SIGNAL_HEAD_V1]};
@@ -70,7 +99,7 @@ function createStore(cfg, log) {
     const f = ensureHead("flags.csv", FLAG_HEAD), c = e.btc || {};
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
-    fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
+    uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
       num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2)].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -78,7 +107,7 @@ function createStore(cfg, log) {
     const f = ensureHead("near-misses.csv", NEAR_HEAD), c = e.btc || {};
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
-    fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl, e.why, num(e.p), fix(e.mv, 2), fix(e.bar, 2), e.buy, fix(e.vr, 2), fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
+    uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, e.why, num(e.p), fix(e.mv, 2), fix(e.bar, 2), e.buy, fix(e.vr, 2), fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
       num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2)].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -86,7 +115,7 @@ function createStore(cfg, log) {
     const f = ensureHead("missed-moves.csv", MOVE_HEAD), c = e.btc || {};
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
-    fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl === "move-up" ? "up" : "down", num(e.p), fix(e.mv, 2), num(e.from), e.since, e.n5, e.flag || "none", e.flagS == null ? "" : e.flagS, fix(e.bl, 2), fix(e.fl, 2), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2),
+    uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl === "move-up" ? "up" : "down", num(e.p), fix(e.mv, 2), num(e.from), e.since, e.n5, e.flag || "none", e.flagS == null ? "" : e.flagS, fix(e.bl, 2), fix(e.fl, 2), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2),
       e.bid > 0 && e.ask > 0 ? fix((e.ask / e.bid - 1) * 100, 3) : "", e.live ? 1 : 0, num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2)].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -94,7 +123,7 @@ function createStore(cfg, log) {
   function appendOpen(e) {                                 // one row the moment a flag fires (the finished row only arrives 15 minutes later)
     const f = ensureHead("flags-open.csv", OPEN_HEAD), c = e.btc || {}, r = e.rate || {}, cnt = x => (x == null ? "" : String(x));
     if (!e.rules) e.rules = RULES;                            // stamped at birth: the finished row, written 15 minutes later, keeps this value
-    fs.appendFileSync(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.bl, 2), e.live ? 1 : 0,
+    uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, num(e.p), fix(e.mv, 2), e.buy, fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.bl, 2), e.live ? 1 : 0,
       num(e.bid), num(e.ask), spread(e.bid, e.ask), cnt(r.n10), cnt(r.p10), fix(r.b10, 2), cnt(r.n30), cnt(r.p30), fix(r.b30, 2), fix(r.buy10, 1), e.rules || RULES, fix((e.rel || {}).corr, 2), fix((e.rel || {}).beta, 2), (e.rel ? String(e.rel.n) : "")].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -118,7 +147,7 @@ function createStore(cfg, log) {
   }
   function appendTrade(r) {
     const f = ensureHead("paper-trades.csv", TRADE_HEAD);
-    fs.appendFileSync(f, [r.lane, r.prod, r.lvl, iso(r.entryT), num(r.entryPx), iso(r.exitT), num(r.exitPx), r.reason, num(r.qty), Math.round(r.heldS), fix(r.feeIn, 4), fix(r.feeOut, 4),
+    uniq(4)(f, [r.lane, r.prod, r.lvl, iso(r.entryT), num(r.entryPx), iso(r.exitT), num(r.exitPx), r.reason, num(r.qty), Math.round(r.heldS), fix(r.feeIn, 4), fix(r.feeOut, 4),
       fix(r.grossPct, 3), fix(r.netUsd, 4), fix(r.netPct, 3), fix(r.mfePct, 3), fix(r.maePct, 3), fix(r.bl, 2), fix(r.btcBl, 2), fix(r.cash, 2), r.rules || RULES, fix(r.btcChgPct, 3)].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -231,4 +260,4 @@ function createStore(cfg, log) {
   return {dir, appendMove, appendNear, appendOpen, appendSignal, appendBeat, appendFlag, appendTrade, appendRules, rules: RULES, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
 }
 
-module.exports = {createStore, git, iso, expand};
+module.exports = {acquireLock, createStore, git, iso, expand};

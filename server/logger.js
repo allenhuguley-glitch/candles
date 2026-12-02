@@ -10,7 +10,7 @@
 const fs = require("fs"), path = require("path");
 const {createEngine, CUE_ON} = require("./engine");
 const {createPaper} = require("./paper");
-const {createStore, git, iso} = require("./logstore");
+const {acquireLock, createStore, git, iso} = require("./logstore");
 const {createFeed, fetchRecent, getJson, REST} = require("./feed");
 const summary = require("./summary");
 const rulesReg = require("./rules");
@@ -66,6 +66,8 @@ async function main() {
   console.log("Coin Candles logger and paper trader (pretend money only, no exchange keys).");
   console.log("Coins: " + cfg.coins.join(", ") + "\nStop it any time with Ctrl+C: it saves and pushes first.\n");
 
+  const lock = acquireLock(cfg);
+  if (!lock.ok) { console.error(`\nNot starting: ${lock.note}. Close the other logger window first (check with: pgrep -fl "node server/logger.js").`); process.exit(1); }
   const store = createStore(cfg, log), root = path.join(__dirname, "..");
   const hours = hoursMod.create(cfg); let inBreak = !hours.inWindow(Date.now() / 1000);
   log(`Run hours: ${hours.label}${hours.enabled ? ". Outside them nothing is read, logged or traded (hard break)." : "."}${inBreak ? " It is a break now: waiting for the window to open." : ""}`);

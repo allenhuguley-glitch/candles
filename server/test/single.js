@@ -1,0 +1,21 @@
+/* One logger per logs folder (lock file), and finished flags / trades are never written twice. */
+const fs = require("fs"), os = require("os"), path = require("path"), {spawnSync} = require("child_process");
+const {acquireLock, createStore} = require("../logstore");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-single-")), cfg = {logDir: dir, rulesSet: "r1"};
+let pass = true; const check = (n, c) => { if (!c) { pass = false; console.log("FAIL  " + n); } };
+const a = acquireLock(cfg); check("first logger gets the lock", a.ok);
+const child = code => spawnSync(process.execPath, ["-e", `const {acquireLock}=require(${JSON.stringify(path.resolve(__dirname, "../logstore"))});const r=acquireLock({logDir:${JSON.stringify(dir)}});console.log(r.ok?"OK":"REFUSED")`]).stdout.toString().trim();
+check("second logger is refused while the first lives", child() === "REFUSED");
+a.release(); check("lock file removed on release", !fs.existsSync(a.file));
+check("lock is free again after release", child() === "OK");
+fs.writeFileSync(path.join(dir, ".state", "logger.lock"), "999999");
+check("a stale lock (dead process) is taken over", acquireLock(cfg).ok);
+const st = createStore(cfg, () => {}), e = {w: 1e12, prod: "RITUAL-USD", lvl: "conf", p: 1, mv: 2, buy: 80, bl: 0.5, fl: 0.5, m5: 1, btc: {}, r: [1, 1, 1], hi: 1, lo: 1, rb: []};
+st.appendFlag(e); st.appendFlag(Object.assign({}, e)); st.appendFlag(Object.assign({}, e, {lvl: "early"}));
+let n = fs.readFileSync(path.join(dir, "flags.csv"), "utf8").trim().split("\n").length - 1; check("same flag twice -> one row, other level kept (" + n + ")", n === 2);
+const st2 = createStore(cfg, () => {}); st2.appendFlag(e);
+n = fs.readFileSync(path.join(dir, "flags.csv"), "utf8").trim().split("\n").length - 1; check("a restarted logger does not rewrite an old row (" + n + ")", n === 2);
+const mv = Object.assign({}, e, {lvl: "move-up", from: 1, since: 5, n5: 30, flag: "none"}); st.appendMove(mv); st.appendMove(mv);
+n = fs.readFileSync(path.join(dir, "missed-moves.csv"), "utf8").trim().split("\n").length - 1; check("missed move twice -> one row (" + n + ")", n === 1);
+console.log(pass ? "PASS  single logger lock and no duplicate rows" : "FAIL  single");
+process.exit(pass ? 0 : 1);
