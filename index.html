@@ -338,8 +338,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.5.0", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.5.0: Warm start: when the app opens (or a coin is added) it first loads the last 10 minutes of trades for each coin and replays them through the meters, Building shading, cue, flags and Slow tab, so they have something to build from straight away. If that load fails or is slow the app just starts live as before",
+const APP_VERSION = "2.5.1", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.5.1: Warm start fixes: busy coins now load the full 10 minutes (page cap raised from 6 to 12 pages), and after the app was hidden for 30 s or more, the connection dropped, or the network came back, each coin's last 10 minutes are reloaded so the meters have no hole",
+                  "2.5.0: Warm start: when the app opens (or a coin is added) it first loads the last 10 minutes of trades for each coin and replays them through the meters, Building shading, cue, flags and Slow tab, so they have something to build from straight away. If that load fails or is slow the app just starts live as before",
                   "2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
                    "2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
                    "2.3.0: With 2+ coins, tap a top chip to show or hide that coin in the current window (Charts, Ticker, Meters, Slow each remember their own choice); a border marks the visible coins",
@@ -470,7 +471,7 @@ async function fetchRecent(prod) {          // recent trades, oldest first: [{t 
   const cut = Date.now() - BACKFILL_S * 1000, out = [];
   if (isBus(prod)) {
     let url = `${BUS_REST}/api/v3/aggTrades?symbol=${bnSym(prod)}&startTime=${cut}&limit=1000`;
-    for (let pg = 0; pg < 5; pg++) {
+    for (let pg = 0; pg < 10; pg++) {
       const r = await fetchJson(url, 6000);
       for (const x of r) out.push({t: x.T, p: +x.p, size: +x.q, side: x.m ? "sell" : "buy"});      // m = buyer was maker -> taker sold
       if (r.length < 1000) break;
@@ -478,7 +479,7 @@ async function fetchRecent(prod) {          // recent trades, oldest first: [{t 
     }
   } else {
     let after = "";
-    for (let pg = 0; pg < 6; pg++) {                      // newest first; "side" is the maker's side, so the taker is the opposite
+    for (let pg = 0; pg < 12; pg++) {                     // newest first; "side" is the maker's side, so the taker is the opposite
       const r = await fetchJson(`${REST}/products/${prod}/trades?limit=1000${after}`, 6000);
       let done = !r.length;
       for (const x of r) { const t = Date.parse(x.time); if (t < cut) done = true; else out.push({t, p: +x.price, size: +x.size, side: x.side === "buy" ? "sell" : "buy"}); }
@@ -493,8 +494,12 @@ function warmMeters(st, t) {                // advance every meter's smoothing/s
   SLOWH.forEach(H => slowAt(st, t, H));
   trendTint(st, "fix", v[2], t); trendTint(st, "ad", a[1], t); buildCue(st, v[2], t);
 }
-function applyBackfill(prod, T) {
-  const st = S[prod]; if (!st || !T.length || st._tickAt != null || st.tape) return;      // live data already started: don't mix
+function applyBackfill(prod, T, force) {
+  const st = S[prod]; if (!st || !T.length) return;
+  if (force) {                                   // refill after a gap: rebuild the rolling history from the fresh trades (candles, cooldowns and paper state are kept)
+    for (const k of ["hist", "p5", "b10", "tape", "lean", "meter", "alean", "slowLean", "tintH", "tint", "cue", "pump"]) delete st[k];
+    st.prices = []; st.trades = []; st.flow = [];
+  } else if (st._tickAt != null || st.tape) return;      // live data already started: don't mix
   const n0 = nowS(), w0 = Date.now(), toS = ms => n0 - (w0 - ms) / 1000;
   st.first = toS(T[0].t);
   let next = toS(T[0].t) + 1;
@@ -506,6 +511,14 @@ function applyBackfill(prod, T) {
   while (next <= n0) { warmMeters(st, next); next += 1; }
   st.price = T[T.length - 1].p; st.bf = T.length;
   dirty.strip = dirty.charts = dirty.trade = dirty.board = true; schedule();
+}
+async function refillAll(ex) {                // after a long sleep / dropped feed / network back: reload each coin's last 10 minutes
+  for (const p of cfg.products) {
+    const st = S[p]; if (!st || st.bfBusy || (ex && exOf(p) !== ex)) continue;
+    st.bfBusy = true;
+    try { applyBackfill(p, await fetchRecent(p), true); } catch (e) { console.warn("refill skipped", p, e.message); }
+    st.bfBusy = false;
+  }
 }
 async function backfillAll() {
   await Promise.all(["cb", "bus"].map(async ex => {
@@ -796,7 +809,7 @@ function reconnectLater(ex, gen) {
   f.timer = setTimeout(() => connectEx(ex), d);
 }
 function onCbMessage(m) {
-  if (m.type === "ticker") { feeds.cb.tries = 0; setConn("cb", "ok", "live"); onTicker(m); }
+  if (m.type === "ticker") { if (feeds.cb.tries >= 2) refillAll("cb"); feeds.cb.tries = 0; setConn("cb", "ok", "live"); onTicker(m); }
   else if (m.type === "error") banner(`Coinbase: ${m.message || "error"} ${m.reason || ""}`);
   else if (m.type === "subscriptions") setConn("cb", "ok", "subscribed");
 }
@@ -805,7 +818,7 @@ function onBusMessage(msg) {            // combined stream: {stream, data}
   if (d.code && d.msg) { banner(`Binance.US: ${d.msg}`); return; }
   if (d.e === "trade") {
     const key = busKeyBySym[d.s]; if (!key) return;
-    feeds.bus.tries = 0; setConn("bus", "ok", "live");
+    if (feeds.bus.tries >= 2) refillAll("bus"); feeds.bus.tries = 0; setConn("bus", "ok", "live");
     const bk = busBook[d.s] || {};
     // m = true means the BUYER was the maker, so the aggressor (taker) was a seller
     onTicker({product_id: key, price: d.p, side: d.m ? "sell" : "buy", last_size: d.q, time: d.T,
@@ -1588,10 +1601,10 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) { hiddenAt = Date.now(); return; }
   applyAwake();
   for (const ex of ["cb", "bus"]) if (keysOf(ex).length && (!feeds[ex].ws || feeds[ex].ws.readyState !== 1)) { feeds[ex].tries = 0; connectEx(ex); }
-  if (Date.now() - hiddenAt > 30000) cfg.products.forEach(loadHistory);
+  if (Date.now() - hiddenAt > 30000) { cfg.products.forEach(loadHistory); refillAll(); }
   dirty.strip = dirty.charts = dirty.log = dirty.trade = true; schedule();
 });
-window.addEventListener("online", () => { for (const ex of ["cb", "bus"]) feeds[ex].tries = 0; connectAll(); });
+window.addEventListener("online", () => { for (const ex of ["cb", "bus"]) feeds[ex].tries = 0; connectAll(); refillAll(); });
 window.addEventListener("resize", () => { dirty.charts = true; schedule(); });
 window.addEventListener("orientationchange", () => setTimeout(() => { dirty.charts = true; schedule(); }, 250));
 
