@@ -336,8 +336,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.3.0", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.3.0: With 2+ coins, tap a top chip to show or hide that coin in the current window (Charts, Ticker, Meters, Slow each remember their own choice); a border marks the visible coins",
+const APP_VERSION = "2.3.1", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
+                   "2.3.0: With 2+ coins, tap a top chip to show or hide that coin in the current window (Charts, Ticker, Meters, Slow each remember their own choice); a border marks the visible coins",
                    "2.2.3: Bigger text: Text size setting (Normal / Large / Extra large, default Large) scales the whole app; Meters and Slow pages use larger base sizes, shorter window labels, two-line high/low, higher-contrast dim text and taller tab and chip buttons",
                    "2.2.2: Meters tab: adaptive Fast and Building needles shown under the fixed ones for side-by-side comparison (testing)",
                    "2.2.1: Meters tab back to the 2.1.2 fixed windows: Fast 15s, Medium 25s, Building 90s (the adaptive Pump/Build windows from 2.1.3 are removed)",
@@ -995,11 +996,26 @@ function meterScore(st, now) {
   st.meter = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / METER_TAU)) : raw, t: now};
   return st.meter.v;
 }
-function meterSvg(v) {
+// Trend shading for the Building meters: compare the meter now with 60s ago. Green = it has risen at least TINT_MIN and isn't
+// reversing over the last 20s; red = the mirror image. A colour must hold TINT_HOLD seconds before it can change, so it stays calm.
+// (Replayed on 7.6h of FIGHT trades: describes the last minute ~70% of the time; like the meters, it does not predict.)
+const TINT_LAG = 60, TINT_REV = 20, TINT_MIN = 0.25, TINT_HOLD = 30;
+function trendTint(st, key, v, now) {
+  const H = (st.tintH || (st.tintH = {}))[key] || (st.tintH[key] = []), T = (st.tint || (st.tint = {}))[key] || (st.tint[key] = {s: 0, t: -1e9});
+  if (v == null) return T.s;
+  if (!H.length || now - H[H.length - 1].t >= 1) { H.push({t: now, v}); while (H[0].t < now - TINT_LAG - 15) H.shift(); }
+  const a = H.find(x => x.t >= now - TINT_LAG - 6), r = H.find(x => x.t >= now - TINT_REV);
+  let want = 0;
+  if (a && now - a.t >= TINT_LAG - 8 && r) { const d = v - a.v, e = v - r.v; want = d >= TINT_MIN && e >= 0 ? 1 : d <= -TINT_MIN && e <= 0 ? -1 : 0; }
+  if (want !== T.s && now - T.t >= TINT_HOLD) { T.s = want; T.t = now; }
+  return T.s;
+}
+function meterSvg(v, tint) {
   const pt = (a, r) => [(20 - r * Math.cos(a)).toFixed(1), (20 - r * Math.sin(a)).toFixed(1)];
   const arc = (a0, a1, c) => { const p = pt(a0, 14), q = pt(a1, 14); return `<path d="M${p} A14 14 0 0 1 ${q}" stroke="var(--${c})" stroke-opacity=".55" stroke-width="3.5" fill="none"/>`; };
   const P = Math.PI, needle = v == null ? "" : (() => { const e = pt((v + 1) / 2 * P, 12); return `<line x1="20" y1="20" x2="${e[0]}" y2="${e[1]}" stroke="var(--text)" stroke-width="2" stroke-linecap="round"/>`; })();
-  return `<svg class="mtr" viewBox="0 0 40 22">${arc(0, P / 3, "dn")}${arc(P / 3, 2 * P / 3, "dim")}${arc(2 * P / 3, P, "up")}${needle}<circle cx="20" cy="20" r="2" fill="var(--text)"/></svg>`;
+  const shade = tint ? `<path d="M8 20 A12 12 0 0 1 32 20 Z" fill="var(--${tint > 0 ? "up" : "dn"})" fill-opacity=".32"/>` : "";
+  return `<svg class="mtr" viewBox="0 0 40 22">${shade}${arc(0, P / 3, "dn")}${arc(P / 3, 2 * P / 3, "dim")}${arc(2 * P / 3, P, "up")}${needle}<circle cx="20" cy="20" r="2" fill="var(--text)"/></svg>`;
 }
 function sparkSvg(st, now) {
   const h = st.hist || [], from = now - SPARK_S, step = SPARK_S / SPARK_N, pts = [];
@@ -1058,8 +1074,9 @@ function adaptAt(st, now, H) {
   return st.alean[H.k].v;
 }
 function adaptCell(st, H, x) {
+  const tint = H.k === "abuild" ? trendTint(st, "ad", x, nowS()) : 0;
   const i = st.aInfo && st.aInfo[H.k], quiet = i && i.quiet, win = i ? `${i.w < 10 ? i.w.toFixed(1) : Math.round(i.w)} s` : "…";
-  return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${quiet ? "too quiet" : leanWord(x)}</div><div class="mwin">${win}</div></div>`;
+  return `<div><div class="mn">${H.name}</div>${meterSvg(x, tint)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${quiet ? "too quiet" : leanWord(x)}</div><div class="mwin">${win}</div></div>`;
 }
 function cmpLine(a, b, an, bn) {
   if (a == null || b == null) return `<div class="dim">${an} vs ${bn}: warming up…</div>`;
@@ -1093,8 +1110,8 @@ function renderMeters() {
     else if (f != null && sl != null && sg(f) && sg(sl) && sg(f) !== sg(sl)) { verdict = "Fast and Building disagree: possible reversal"; vc = "amber"; }
     else verdict = v.some(x => x == null) ? "Warming up…" : "Mixed: no clear agreement";
     const cell = (H, x) => {
-      const win = `${H.flowS} s`;
-      return `<div><div class="mn">${H.name}</div>${meterSvg(x)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${leanWord(x)}</div><div class="mwin">${win}</div></div>`;
+      const win = `${H.flowS} s`, tint = H.k === "slow" ? trendTint(st, "fix", x, now) : 0;
+      return `<div><div class="mn">${H.name}</div>${meterSvg(x, tint)}<div class="mv ${x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : ""}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}</div><div class="mw">${leanWord(x)}</div><div class="mwin">${win}</div></div>`;
     };
     return `<div class="mcard st-${vc === "up" ? "up" : vc === "dn" ? "dn" : ""}"><div class="bh mono"><b>${dispHtml(p)}</b><span class="bp ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</span></div>
       <div class="mrow">${HORIZONS.map((H, i) => cell(H, v[i])).join("")}</div>
@@ -1103,7 +1120,7 @@ function renderMeters() {
       <div class="mpump">${pumpHtml(st, now)}</div>
       <div class="mpump rg">${rangeHtml(st, now)}</div>
       <div class="mcmp"><div class="vd ${vc}">${verdict}</div>${cmpLine(f, m, "Fast", "Medium")}${cmpLine(m, sl, "Medium", "Building")}</div></div>`;
-  }).join("") + `<div class="dim" style="font-size:calc(14px*var(--ts))">Meters describe what just happened in each window. They don't predict the next move.</div>`;
+  }).join("") + `<div class="dim" style="font-size:calc(14px*var(--ts))">Meters describe what just happened in each window. They don't predict the next move. Building's shading: green = it has been rising for about a minute, red = falling.</div>`;
 }
 // Slow tab: the same lean score over 5 min / 15 min / 1 hour, from 10s buckets. Move is scaled to the coin's own typical move over
 // the same span (taken from up to 3h of history; long spans borrow the 15 min figure scaled by sqrt of time).
