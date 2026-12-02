@@ -17,7 +17,7 @@ const CUE_ON = -0.30, CUE_OFF = -0.15;                       // Building "bearis
 const FL_H = [60, 300, 900], FL_GAP = 600, DEDUP_S = 30;     // outcome horizons (s), feed-gap limit (s), duplicate window (s)
 
 function newState(prod) {
-  return {prod, price: null, bid: 0, ask: 0, first: null, lastT: -1e9, flow: [], tape: [], hist: [], p5: [], lean: {}, pump: {}, bar: null, fastNow: null, buildNow: null};
+  return {prod, price: null, bid: 0, ask: 0, first: null, lastT: -1e9, flow: [], tape: [], hist: [], p5: [], mins: [], lean: {}, pump: {}, bar: null, fastNow: null, buildNow: null};
 }
 
 function createEngine(hooks = {}) {
@@ -104,6 +104,23 @@ function createEngine(hooks = {}) {
       n30, p30: seen >= 60 ? p30 : null, b30: seen >= 300 ? c30 / 9 : null, buy10: totV > 0 ? buyV / totV * 100 : null};
   }
 
+  // How closely a coin follows Bitcoin: correlation and beta of 5-minute returns over the last 2 hours (24 steps at most), built from the closes of
+  // finished minutes. A step needs both coins to have traded in the minutes at its two ends. Needs at least 8 steps (40 minutes of both feeds),
+  // so it is blank for the first while after a start and for coins that rarely trade. beta = how many % the coin moved per 1% of Bitcoin.
+  function relStats(prod, now) {
+    const st = S[prod], b = S["BTC-USD"]; if (!st || !b || prod === "BTC-USD" || !st.mins.length || !b.mins.length) return null;
+    const cb = new Map(b.mins.map(x => [x.m, x.c])), cc = new Map(st.mins.map(x => [x.m, x.c]));
+    const end = Math.floor((now - 60 - 240) / 300) * 300 + 240, xs = [], ys = [];            // end = start of the last finished minute that closes a 5-minute block
+    for (let k = 0; k < 24; k++) {
+      const m = end - 300 * k, a1 = cb.get(m), a0 = cb.get(m - 300), c1 = cc.get(m), c0 = cc.get(m - 300);
+      if (a1 > 0 && a0 > 0 && c1 > 0 && c0 > 0) { xs.push((a1 / a0 - 1) * 100); ys.push((c1 / c0 - 1) * 100); }
+    }
+    if (xs.length < 8) return null;
+    const mx = xs.reduce((a, v) => a + v, 0) / xs.length, my = ys.reduce((a, v) => a + v, 0) / ys.length;
+    let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < xs.length; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+    return {corr: sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null, beta: sxx > 0 ? sxy / sxx : null, n: xs.length};
+  }
+
   // ---- flag log (same dedup and outcome rules as the app) ----
   function flagLog(st, lvl, p, now, f, live) {
     const w = Math.round(now * 1000);
@@ -111,10 +128,11 @@ function createEngine(hooks = {}) {
     recent.push({prod: st.prod, lvl, w}); recent = recent.filter(e => e.w > w - 7200e3);
     const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     const e = {prod: st.prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
-      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, rate: rateStats(st, now), r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, rate: rateStats(st, now), rel: relStats(st.prod, now), b0: btcPrice(), rb: [null, null, null], r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
     pending.push(e);
     if (hooks.onFlag) hooks.onFlag(e, !!live);
   }
+  const btcPrice = () => { const b = S["BTC-USD"]; return b && b.price != null ? b.price : null; };       // Bitcoin's last price, to measure its move next to each flag
   function flagTrack(st, price, now, isTrade) {
     if (!pending.length) return;
     const w = now * 1000;
@@ -123,7 +141,8 @@ function createEngine(hooks = {}) {
       const gap = w - e.lt > FL_GAP * 1000;                       // we were away longer than a backfill can cover
       for (let i = 0; i < FL_H.length; i++) {
         const due = e.w + FL_H[i] * 1000;
-        if (e.r[i] == null && w >= due) e.r[i] = gap ? false : e.last;     // price standing at the horizon = last trade before it
+        if (!e.rb) e.rb = [null, null, null];                       // flags saved by an older version have no Bitcoin prices
+        if (e.r[i] == null && w >= due) { e.r[i] = gap ? false : e.last; e.rb[i] = gap ? false : btcPrice(); }      // price standing at the horizon = last trade before it
       }
       if (isTrade && !gap && w <= e.w + FL_H[2] * 1000) { if (price > e.hi) e.hi = price; if (price < e.lo) e.lo = price; }
       if (isTrade) e.last = price;
@@ -136,6 +155,7 @@ function createEngine(hooks = {}) {
   // ---- minute bars (for the minute CSV) ----
   function closeBar(st) {
     const b = st.bar; if (!b) return; st.bar = null;
+    if (b.n > 0) { st.mins.push({m: b.m, c: b.c}); while (st.mins.length > 160) st.mins.shift(); }
     if (hooks.onMinute && b.n > 0) hooks.onMinute({prod: st.prod, m: b.m, o: b.o, h: b.h, l: b.l, c: b.c, n: b.n, buyPct: b.tot > 0 ? b.buy / b.tot * 100 : null,
       fast: st.fastNow, build: st.buildNow});
   }
@@ -178,7 +198,7 @@ function createEngine(hooks = {}) {
   function flagTrackQuiet(st, now) { flagTrack(st, st.price, now, false); }
 
   return {
-    S, coin, ingest, tick, leanAt, FAST, BUILD, btcContext,
+    S, coin, ingest, tick, leanAt, FAST, BUILD, btcContext, relStats,
     build: prod => { const st = S[prod]; return st ? st.buildNow : null; },
     pending: () => pending,
     recentKeys: () => recent,

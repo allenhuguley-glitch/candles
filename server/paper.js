@@ -66,7 +66,7 @@ function createPaper(cfg, eng, hooks = {}) {
     const qty = r8(P.spend / px), feeIn = qty * px * fee("taker");
     if (!(qty > 0) || ln.cash < qty * px + feeIn) { ln.missed++; if (L.lvl !== "control") say(L, pd, "missed", "no_cash"); return; }
     ln.cash -= qty * px + feeIn;
-    ln.pos[pd.prod] = {prod: pd.prod, lvl: pd.lvl, t: tk.t, px, qty, feeIn, bl: pd.bl, btcBl: pd.btcBl, hi: px, lo: px, targetPx: px * (1 + P.targetPct / 100), stopPx: px * (1 - P.stopPct / 100)};
+    ln.pos[pd.prod] = {prod: pd.prod, lvl: pd.lvl, t: tk.t, px, qty, feeIn, bl: pd.bl, btcBl: pd.btcBl, btc0: eng.S["BTC-USD"] && eng.S["BTC-USD"].price != null ? eng.S["BTC-USD"].price : null, hi: px, lo: px, targetPx: px * (1 + P.targetPct / 100), stopPx: px * (1 - P.stopPct / 100)};
     say(L, pd, "entered", "", {entryT: tk.t, entryPx: px, bid: tk.bid, ask: tk.ask, delayS: tk.t - pd.signalT, slipPct: pd.flagPx > 0 ? (px / pd.flagPx - 1) * 100 : null});
     if (hooks.onEnter) hooks.onEnter(L.id, ln.pos[pd.prod]);
   }
@@ -77,7 +77,8 @@ function createPaper(cfg, eng, hooks = {}) {
     const net = pos.qty * (px - pos.px) - pos.feeIn - feeOut, cost = pos.qty * pos.px;
     const row = {lane: L.id, prod: pos.prod, lvl: pos.lvl, entryT: pos.t, entryPx: pos.px, exitT: t, exitPx: px, reason, qty: pos.qty, heldS: t - pos.t,
       feeIn: pos.feeIn, feeOut, grossPct: (px / pos.px - 1) * 100, netUsd: net, netPct: net / cost * 100, mfePct: (pos.hi / pos.px - 1) * 100,
-      maePct: (pos.lo / pos.px - 1) * 100, bl: pos.bl, btcBl: pos.btcBl, cash: ln.cash};
+      maePct: (pos.lo / pos.px - 1) * 100, bl: pos.bl, btcBl: pos.btcBl, cash: ln.cash,
+      btcChgPct: pos.btc0 > 0 && eng.S["BTC-USD"] && eng.S["BTC-USD"].price > 0 ? (eng.S["BTC-USD"].price / pos.btc0 - 1) * 100 : null};   // Bitcoin's move while the trade was open
     if (hooks.onClosed) hooks.onClosed(row);
   }
   const sellPx = (tk, st) => (tk.bid > 0 ? tk.bid : (st && st.bid > 0 ? st.bid : tk.p * (1 - P.slipPct / 100)));

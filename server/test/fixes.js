@@ -50,11 +50,11 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
     rate: {n10: 14, p10: 6, b10: 5.25, n30: 31, p30: 20, b30: 15.5, buy10: 83.3}});
   s.appendOpen({prod: "ZEC-USD", lvl: "early", w: 1764700100000, p: 800, mv: 0.9, buy: 75, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 799.9, ask: 800});          // a flag with no rate data still writes a full-width row
   const rows = fs.readFileSync(f, "utf8").trim().split("\n"), width = rows[0].split(",").length, h = rows[0].split(",");
-  check("Older flags-open.csv header is upgraded with the trade-rate columns", rows[0].endsWith(",tr10,tr10_prev,tr10_base,tr30,tr30_prev,tr30_base,buy10_pct,rules") && rows[0].startsWith(V1 + ","), h.slice(-8).join(","));
+  check("Older flags-open.csv header is upgraded with the trade-rate columns", rows[0].endsWith(",tr10,tr10_prev,tr10_base,tr30,tr30_prev,tr30_base,buy10_pct,rules,btc_corr,btc_beta,btc_n") && rows[0].startsWith(V1 + ","), h.slice(-8).join(","));
   check("Old and new rows all have the same number of columns", rows.length === 4 && rows.every(r => r.split(",").length === width), rows.map(r => r.split(",").length).join("/"));
   const r1 = rows[2].split(","), col = n => r1[h.indexOf(n)];
   check("Trade-rate values land in the right columns", col("tr10") === "14" && col("tr10_prev") === "6" && col("tr10_base") === "5.25" && col("tr30") === "31" && col("tr30_prev") === "20" && col("tr30_base") === "15.50" && col("buy10_pct") === "83.3", r1.slice(-8).join(","));
-  check("A flag without rate data leaves those cells empty", rows[3].split(",").slice(-8, -1).every(x => x === ""));
+  check("A flag without rate data leaves those cells empty", rows[3].split(",").slice(h.indexOf("tr10"), h.indexOf("buy10_pct") + 1).every(x => x === ""));
   fs.rmSync(dir, {recursive: true, force: true});
 }
 
@@ -71,14 +71,16 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   const rd = name => fs.readFileSync(path.join(dir, name), "utf8").trim().split("\n");
   check("Registry loads: set r1 with its components and no problems", info.set === "r1" && info.components.includes("meters@1") && !info.problems.length && /^[0-9a-f]{10}$/.test(info.fingerprint), info.set + " " + info.fingerprint);
   check("Older flags, signals and trades files get the rules column; old rows keep it empty",
-    [["flags.csv", H.flags], ["signals.csv", H.sig], ["paper-trades.csv", H.trade]].every(([f, h]) => { const r = rd(f); return r[0] === h + ",rules" && r.every(x => x.split(",").length === n(h) + 1) && r[1].endsWith(","); }));
+    [["flags.csv", H.flags, ",rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct", 4], ["signals.csv", H.sig, ",rules", 1], ["paper-trades.csv", H.trade, ",rules,btc_chg_pct", 2]].every(([f, h, tail, add]) => { const r = rd(f); return r[0] === h + tail && r.every(x => x.split(",").length === n(h) + add) && r[1].endsWith(",".repeat(add)); }));
   const e = {prod: "X-USD", lvl: "early", w: 1764700000000, p: 1, mv: 1, buy: 80, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 0.99, ask: 1, r: [1, 1, 1], hi: 1, lo: 1};
   s.appendOpen(e); const mid = e.rules;
   const s2 = createStore(Object.assign({}, cfg, {rulesSet: "r2"}), () => {});                  // the rules change while this flag is still being followed
   s2.appendFlag(e); s2.appendSignal({signalT: 1764700000, prod: "X-USD", lvl: "early", lane: "early", group: "early", result: "blocked", reason: "x"});
   s2.appendTrade({lane: "early", prod: "X-USD", lvl: "early", entryT: 1764700000, entryPx: 1, exitT: 1764700100, exitPx: 1, reason: "time", qty: 1, heldS: 100, feeIn: 0, feeOut: 0, grossPct: 0, netUsd: 0, netPct: 0, mfePct: 0, maePct: 0, bl: 0, btcBl: 0, cash: 1000});
-  const last = f => rd(f)[rd(f).length - 1].split(",").pop();
+  const last = (f, col) => { const r = rd(f), h = r[0].split(","); return r[r.length - 1].split(",")[h.indexOf(col || "rules")]; };
   check("A flag is stamped when it fires: its finished row keeps that set even if the rules changed meanwhile", mid === "r1" && last("flags-open.csv") === "r1" && last("flags.csv") === "r1");
+  s2.appendFlag(Object.assign({}, e, {b0: 100, rb: [100.1, 100.5, 99]}));
+  check("Bitcoin's move after the flag lands in btc_chg_1m/5m/15m_pct; a flag without Bitcoin prices leaves them empty", last("flags.csv", "btc_chg_1m_pct") === "0.100" && last("flags.csv", "btc_chg_5m_pct") === "0.500" && last("flags.csv", "btc_chg_15m_pct") === "-1.000" && rd("flags.csv").slice(-2)[0].endsWith(",,,"));
   check("Signals and trades carry the set in force when written", last("signals.csv") === "r2" && last("paper-trades.csv") === "r2");
   check("rules-history.csv: first start recorded once, a restart with nothing changed adds nothing", rulesReg.record(s, info) === "first_record" && rulesReg.record(s, info) === null && rd("rules-history.csv").length === 2);
   check("A new set is recorded as new_set", rulesReg.record(s, Object.assign({}, info, {set: "r2"})) === "new_set");
@@ -86,6 +88,21 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   const cfg2 = JSON.parse(JSON.stringify(cfg0)); cfg2.paper.stopPct = 3;
   check("The fingerprint moves when a paper setting is edited", rulesReg.load(cfg2).fingerprint !== info.fingerprint);
   fs.rmSync(dir, {recursive: true, force: true});
+}
+
+// ---- 2d. Bitcoin-relative stats: a coin that moves 2x Bitcoin reads corr ~1 / beta ~2; an unrelated coin reads corr ~0; too little history reads blank
+{
+  const {createEngine} = require("../engine"), eng = createEngine({});
+  let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5;
+  let btc = 60000, fol = 10, ind = 5; const t0 = 1764700000 - (1764700000 % 300);
+  for (let m = 0; m < 150; m++) {
+    const r = rnd() * 0.006; btc *= 1 + r; fol *= 1 + 2 * r; ind *= 1 + rnd() * 0.006;
+    for (const [p, px] of [["BTC-USD", btc], ["F-USD", fol], ["I-USD", ind]]) eng.ingest(p, {t: t0 + m * 60 + 30, p: px, size: 1, side: "buy", bid: px, ask: px}, true);
+  }
+  const now = t0 + 150 * 60, f = eng.relStats("F-USD", now), i = eng.relStats("I-USD", now);
+  check("A coin moving 2x Bitcoin: correlation near 1, beta near 2", f && f.corr > 0.95 && Math.abs(f.beta - 2) < 0.15 && f.n >= 23, f ? `corr ${f.corr.toFixed(2)} beta ${f.beta.toFixed(2)} n ${f.n}` : "null");
+  check("An unrelated coin: correlation near 0", i && Math.abs(i.corr) < 0.5, i ? `corr ${i.corr.toFixed(2)} beta ${i.beta.toFixed(2)}` : "null");
+  check("Bitcoin itself and a coin with under 40 minutes of history read blank", eng.relStats("BTC-USD", now) === null && (() => { const e2 = createEngine({}); for (let m = 0; m < 20; m++) for (const p of ["BTC-USD", "F-USD"]) e2.ingest(p, {t: t0 + m * 60 + 30, p: 10 + m, size: 1, side: "buy", bid: 10, ask: 10}, true); return e2.relStats("F-USD", t0 + 1200) === null; })());
 }
 
 // ---- 3. start.command with a hand-edited config.json
