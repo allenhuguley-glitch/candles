@@ -2,7 +2,7 @@
 /* Offline checks: (1) the control lane buys only coins that flagged lately, (2) the two halves of a minute cut by a restart are merged into one row,
    (3) start.command recovers when config.json was edited by hand. */
 const fs = require("fs"), os = require("os"), path = require("path"), {execFileSync, spawnSync} = require("child_process");
-const {createPaper} = require("../paper"), {createStore} = require("../logstore");
+const {createPaper} = require("../paper"), {createStore} = require("../logstore"), rulesReg = require("../rules");
 let fails = 0; const check = (n, ok, note) => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${note ? "  (" + note + ")" : ""}`); };
 const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")));
 
@@ -50,11 +50,41 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
     rate: {n10: 14, p10: 6, b10: 5.25, n30: 31, p30: 20, b30: 15.5, buy10: 83.3}});
   s.appendOpen({prod: "ZEC-USD", lvl: "early", w: 1764700100000, p: 800, mv: 0.9, buy: 75, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 799.9, ask: 800});          // a flag with no rate data still writes a full-width row
   const rows = fs.readFileSync(f, "utf8").trim().split("\n"), width = rows[0].split(",").length, h = rows[0].split(",");
-  check("Older flags-open.csv header is upgraded with the trade-rate columns", rows[0].endsWith(",tr10,tr10_prev,tr10_base,tr30,tr30_prev,tr30_base,buy10_pct") && rows[0].startsWith(V1 + ","), h.slice(-7).join(","));
+  check("Older flags-open.csv header is upgraded with the trade-rate columns", rows[0].endsWith(",tr10,tr10_prev,tr10_base,tr30,tr30_prev,tr30_base,buy10_pct,rules") && rows[0].startsWith(V1 + ","), h.slice(-8).join(","));
   check("Old and new rows all have the same number of columns", rows.length === 4 && rows.every(r => r.split(",").length === width), rows.map(r => r.split(",").length).join("/"));
   const r1 = rows[2].split(","), col = n => r1[h.indexOf(n)];
-  check("Trade-rate values land in the right columns", col("tr10") === "14" && col("tr10_prev") === "6" && col("tr10_base") === "5.25" && col("tr30") === "31" && col("tr30_prev") === "20" && col("tr30_base") === "15.50" && col("buy10_pct") === "83.3", r1.slice(-7).join(","));
-  check("A flag without rate data leaves those cells empty", rows[3].split(",").slice(-7).every(x => x === ""));
+  check("Trade-rate values land in the right columns", col("tr10") === "14" && col("tr10_prev") === "6" && col("tr10_base") === "5.25" && col("tr30") === "31" && col("tr30_prev") === "20" && col("tr30_base") === "15.50" && col("buy10_pct") === "83.3", r1.slice(-8).join(","));
+  check("A flag without rate data leaves those cells empty", rows[3].split(",").slice(-8, -1).every(x => x === ""));
+  fs.rmSync(dir, {recursive: true, force: true});
+}
+
+// ---- 2c. rules registry: version column on every flag / signal / trade row, older files upgraded, history written once and a silent change reported
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-rules-")), cfg = JSON.parse(JSON.stringify(cfg0)); cfg.logDir = dir; cfg.push = false;
+  const H = {flags: "time_utc,prod,flag,price,move_pct,buy_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct",
+    sig: "time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,entry_utc,entry_price,bid,ask,spread_pct,delay_s,slip_pct,trade_key",
+    trade: "lane,prod,flag,entry_utc,entry_price,exit_utc,exit_price,reason,qty,held_s,fee_in,fee_out,gross_pct,net_usd,net_pct,mfe_pct,mae_pct,building,btc_building,lane_cash"};
+  const n = h => h.split(",").length, old = (h, name) => fs.writeFileSync(path.join(dir, name), h + "\n" + h.split(",").map((_, i) => i).join(",") + "\n");
+  old(H.flags, "flags.csv"); old(H.sig, "signals.csv"); old(H.trade, "paper-trades.csv");
+  const info = rulesReg.load(cfg); cfg.rulesSet = info.set;
+  const s = createStore(cfg, () => {});
+  const rd = name => fs.readFileSync(path.join(dir, name), "utf8").trim().split("\n");
+  check("Registry loads: set r1 with its components and no problems", info.set === "r1" && info.components.includes("meters@1") && !info.problems.length && /^[0-9a-f]{10}$/.test(info.fingerprint), info.set + " " + info.fingerprint);
+  check("Older flags, signals and trades files get the rules column; old rows keep it empty",
+    [["flags.csv", H.flags], ["signals.csv", H.sig], ["paper-trades.csv", H.trade]].every(([f, h]) => { const r = rd(f); return r[0] === h + ",rules" && r.every(x => x.split(",").length === n(h) + 1) && r[1].endsWith(","); }));
+  const e = {prod: "X-USD", lvl: "early", w: 1764700000000, p: 1, mv: 1, buy: 80, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 0.99, ask: 1, r: [1, 1, 1], hi: 1, lo: 1};
+  s.appendOpen(e); const mid = e.rules;
+  const s2 = createStore(Object.assign({}, cfg, {rulesSet: "r2"}), () => {});                  // the rules change while this flag is still being followed
+  s2.appendFlag(e); s2.appendSignal({signalT: 1764700000, prod: "X-USD", lvl: "early", lane: "early", group: "early", result: "blocked", reason: "x"});
+  s2.appendTrade({lane: "early", prod: "X-USD", lvl: "early", entryT: 1764700000, entryPx: 1, exitT: 1764700100, exitPx: 1, reason: "time", qty: 1, heldS: 100, feeIn: 0, feeOut: 0, grossPct: 0, netUsd: 0, netPct: 0, mfePct: 0, maePct: 0, bl: 0, btcBl: 0, cash: 1000});
+  const last = f => rd(f)[rd(f).length - 1].split(",").pop();
+  check("A flag is stamped when it fires: its finished row keeps that set even if the rules changed meanwhile", mid === "r1" && last("flags-open.csv") === "r1" && last("flags.csv") === "r1");
+  check("Signals and trades carry the set in force when written", last("signals.csv") === "r2" && last("paper-trades.csv") === "r2");
+  check("rules-history.csv: first start recorded once, a restart with nothing changed adds nothing", rulesReg.record(s, info) === "first_record" && rulesReg.record(s, info) === null && rd("rules-history.csv").length === 2);
+  check("A new set is recorded as new_set", rulesReg.record(s, Object.assign({}, info, {set: "r2"})) === "new_set");
+  check("Changed numbers under an unchanged set name are reported", rulesReg.record(s, Object.assign({}, info, {set: "r2", fingerprint: "deadbeef00"})) === "WARNING_numbers_changed_without_new_set");
+  const cfg2 = JSON.parse(JSON.stringify(cfg0)); cfg2.paper.stopPct = 3;
+  check("The fingerprint moves when a paper setting is edited", rulesReg.load(cfg2).fingerprint !== info.fingerprint);
   fs.rmSync(dir, {recursive: true, force: true});
 }
 

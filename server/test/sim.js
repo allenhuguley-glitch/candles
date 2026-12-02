@@ -4,7 +4,7 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const {createEngine} = require("../engine"), {createPaper} = require("../paper"), {createStore} = require("../logstore"), summary = require("../summary");
 const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json"))), {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-sim-"))});
-cfg.paper.controlEveryMin = 0;
+cfg.paper.controlEveryMin = 0; cfg.rulesSet = require("../rules").load(cfg).set;
 const store = createStore(cfg, () => {}); let paper;
 const eng = createEngine({onFlag: (e, live) => { store.appendOpen(e); paper.onFlag(e, live); }, onFlagDone: e => store.appendFlag(e), onMinute: r => store.appendMinute(r), onTrade: (p, tk, l) => paper.onTrade(p, tk, l), onTick: (n, l) => paper.onTick(n, l)});
 const closed = []; paper = createPaper(cfg, eng, {onSignal: s => store.appendSignal(s), onClosed: r => { closed.push(r); store.appendTrade(r); }});
@@ -52,6 +52,7 @@ const open1 = opens.find(f => f.flag === "early" && f.prod === "TEST-USD");
 check("flags-open.csv has the flag at birth with bid/ask/spread", open1 && open1.bid && open1.ask && open1.spread_pct != null, open1 ? `spread ${open1.spread_pct}%` : "no row");
 check("flags-open.csv has the trade-rate counts at flag time", open1 && +open1.tr10 > 0 && +open1.tr30 >= +open1.tr10 && +open1.tr10_base > 0 && +open1.tr30_base > 0 && +open1.buy10_pct >= 70 && open1.tr10_prev !== "" && open1.tr30_prev !== "",
   open1 ? `last 10 s ${open1.tr10} trades (before: ${open1.tr10_prev}, 5-min avg ${open1.tr10_base}), last 30 s ${open1.tr30} (before: ${open1.tr30_prev}, avg ${open1.tr30_base}), ${open1.buy10_pct}% buys` : "no row");
+check("Flag, signal and trade rows carry the rules set", open1 && open1.rules === "r1" && early && early.rules === "r1" && sigs.every(x => x.rules === "r1") && trades.every(x => x.rules === "r1"), open1 ? "rules " + open1.rules : "");
 const ent = sigs.filter(s => s.result === "entered" && s.lane === "early");
 check("signals.csv records the entry fill, delay and slippage", ent.length >= 1 && ent[0].entry_price && +ent[0].delay_s >= 2 && ent[0].slip_pct !== null && ent[0].trade_key, ent[0] ? `delay ${ent[0].delay_s}s slip ${ent[0].slip_pct}%` : "");
 const early3 = sigs.filter(s => s.flag === "early" && s.result === "entered" && s.prod === "TEST-USD").map(s => s.trade_key);

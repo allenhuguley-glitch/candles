@@ -13,6 +13,7 @@ const {createPaper} = require("./paper");
 const {createStore, git, iso} = require("./logstore");
 const {createFeed, fetchRecent, getJson, REST} = require("./feed");
 const summary = require("./summary");
+const rulesReg = require("./rules");
 
 const argv = process.argv.slice(2), has = f => argv.includes(f), val = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const ts = () => new Date().toISOString().slice(11, 19) + "Z";
@@ -25,6 +26,7 @@ function loadConfig() {
   if (has("--no-push")) cfg.push = false;
   cfg.coins = [...new Set((cfg.coins || []).map(c => String(c).trim().toUpperCase().replace(/^([A-Z0-9]+)$/, "$1-USD")))];
   if (!cfg.coins.includes("BTC-USD")) cfg.coins.unshift("BTC-USD");          // Bitcoin is always recorded: the other coins are measured against it
+  cfg.rulesInfo = rulesReg.load(cfg); cfg.rulesSet = cfg.rulesInfo.set;      // stamped on every flag, signal and trade row
   return cfg;
 }
 
@@ -45,6 +47,7 @@ async function check(cfg) {
     let n = 0; const f = createFeed(cfg.coins, {onTrade: () => { n++; }, onConnected: () => { f.resume({}); }, onDown: () => {}}, () => {});
     f.connect(); setTimeout(() => { f.stop(); add("Live feed", n > 0, `${n} live trades in 8 seconds`); res(); }, 8000);
   });
+  add("Rules registry", !cfg.rulesInfo.problems.length, cfg.rulesInfo.problems.join("; ") || `set ${cfg.rulesSet} (${cfg.rulesInfo.components})`);
   const store = createStore(cfg, log); add("Logs folder", true, store.dir);
   if (cfg.push) {
     const r = await store.ensureRepo(root); add("GitHub logs branch", r.ok, r.note || `branch '${cfg.logsBranch}' ready`);
@@ -62,6 +65,9 @@ async function main() {
   console.log("Coins: " + cfg.coins.join(", ") + "\nStop it any time with Ctrl+C: it saves and pushes first.\n");
 
   const store = createStore(cfg, log), root = path.join(__dirname, "..");
+  for (const m of cfg.rulesInfo.problems) log("RULES REGISTRY PROBLEM: " + m);
+  const rc = rulesReg.record(store, cfg.rulesInfo);
+  log(`Rules set ${cfg.rulesSet} (${cfg.rulesInfo.components || "none listed"})` + (rc === "WARNING_numbers_changed_without_new_set" ? " — WARNING: a rule or paper setting number changed since the last start but the set name did not. Add a new set in server/rules.json so old and new rows are not mixed." : rc ? ` — recorded in rules-history.csv (${rc}).` : "."));
   let pushOk = false;
   if (cfg.push) { const r = await store.ensureRepo(root); pushOk = r.ok; log(r.ok ? `Logs folder: ${store.dir} (branch ${cfg.logsBranch})` : `Pushing is off for now: ${r.note}. Logs are still saved in ${store.dir}.`); if (r.ok && r.note) log(r.note + "."); }
   else log(`Logs folder: ${store.dir} (pushing is turned off)`);

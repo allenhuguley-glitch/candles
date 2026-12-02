@@ -188,4 +188,6 @@ function createEngine(hooks = {}) {
   };
 }
 
-module.exports = {createEngine, median, FL_H, FL_GAP, CUE_ON, CUE_OFF, PUMP_COOL};
+// Every number that defines a flag or a meter, so rules.js can fingerprint them (a changed number without a new rules set is reported).
+const PARAMS = {RECENT_S, BASELINE_S, VOL_ACCEL, VOL_MIN_TRADES, VOL_TYPICAL, MOVE_PCT, PUMP_BUY, PUMP_SPAN, PUMP_MULT, PUMP_FLOOR, PUMP_CONF, PUMP_COOL, FAST, BUILD, CUE_ON, CUE_OFF, FL_H, FL_GAP, DEDUP_S};
+module.exports = {createEngine, median, FL_H, FL_GAP, CUE_ON, CUE_OFF, PUMP_COOL, PARAMS};
