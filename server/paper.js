@@ -6,7 +6,7 @@
      early / conf          buy on an Early / Confirmed flag
      ...-b                 only if the Building meter is not bearish (above -0.30)
      ...-bb                only if Building is not bearish and Bitcoin's Building meter is not bearish either
-     control               buys each coin at fixed times with no signal (what plain luck earns)
+     control               buys, at fixed times with no signal, the coins that flagged in the last few hours (what plain luck earns on the same coins)
    Every lane buys at the ask a couple of seconds after the signal (taker fee), then sells when the first of these happens:
      target   a resting sell order at +target% fills (maker fee)
      stop     price falls to -stop%: market sell at the bid (taker fee)
@@ -24,9 +24,9 @@ const r8 = x => Math.round(x * 1e8) / 1e8;
 
 function createPaper(cfg, eng, hooks = {}) {
   const P = Object.assign({enabled: true, startCash: 1000, spend: 100, maxOpen: 3, targetPct: 3, stopPct: 2, maxHoldMin: 15, exitOnBearish: true,
-    minHoldS: 20, entryDelayS: 2, entryMaxWaitS: 60, controlEveryMin: 10, controlMaxOpen: 6, slipPct: 0.05}, cfg.paper || {});
+    minHoldS: 20, entryDelayS: 2, entryMaxWaitS: 60, controlEveryMin: 10, controlMaxOpen: 6, controlPoolH: 12, slipPct: 0.05}, cfg.paper || {});
   const fee = kind => (cfg.fees[kind]) / 100;
-  let lanes = {}, nextControl = {};
+  let lanes = {}, nextControl = {}, flagSeen = {}, seeded = false;        // flagSeen: when each coin last produced a flag (any kind, found live or by a catch-up)
   const fresh = () => { lanes = {}; for (const L of LANES) lanes[L.id] = {cash: P.startCash, pos: {}, pend: [], closed: 0, missed: 0}; };
   fresh();
 
@@ -52,6 +52,7 @@ function createPaper(cfg, eng, hooks = {}) {
 
   function onFlag(f, live) {
     if (!P.enabled) return;
+    flagSeen[f.prod] = Math.max(flagSeen[f.prod] || 0, f.w / 1000);
     const ctx = {bl: f.bl, btcBl: f.btc ? f.btc.bl : null, px: f.p};
     for (const L of LANES) {
       if (L.lvl !== f.lvl) continue;
@@ -110,7 +111,10 @@ function createPaper(cfg, eng, hooks = {}) {
       }
     }
     if (live && P.controlEveryMin > 0) {                  // control lane: a buy per coin every controlEveryMin minutes, staggered, no signal
-      const L = LANES[LANES.length - 1], prods = Object.keys(eng.S);
+      // Control buys only coins that flagged within the last controlPoolH hours, so it faces the same coins and markets as the flag lanes
+      // (a quiet coin like BTC can never reach +3% and would only add fee drag to the comparison).
+      if (!seeded) { seeded = true; for (const e of (eng.recentKeys ? eng.recentKeys() : [])) flagSeen[e.prod] = Math.max(flagSeen[e.prod] || 0, e.w / 1000); }
+      const L = LANES[LANES.length - 1], prods = Object.keys(eng.S).filter(p => flagSeen[p] && now - flagSeen[p] <= P.controlPoolH * 3600);
       prods.forEach((prod, i) => {
         if (nextControl[prod] == null) nextControl[prod] = now + (i + 1) * (P.controlEveryMin * 60 / (prods.length + 1));
         if (now >= nextControl[prod]) {
@@ -125,8 +129,8 @@ function createPaper(cfg, eng, hooks = {}) {
   return {
     LANES, params: P, onFlag, onTrade, onTick,
     lanes: () => lanes,
-    snapshot: () => ({lanes, nextControl}),
-    restore(s) { if (s && s.lanes) { fresh(); for (const id of Object.keys(s.lanes)) if (lanes[id]) lanes[id] = Object.assign(lanes[id], s.lanes[id]); nextControl = s.nextControl || {}; } },
+    snapshot: () => ({lanes, nextControl, flagSeen}),
+    restore(s) { if (s && s.lanes) { fresh(); for (const id of Object.keys(s.lanes)) if (lanes[id]) lanes[id] = Object.assign(lanes[id], s.lanes[id]); nextControl = s.nextControl || {}; flagSeen = s.flagSeen || {}; } },
     equity() {   // cash plus open positions at the last price, per lane
       const out = {};
       for (const L of LANES) { const ln = lanes[L.id]; let v = ln.cash; for (const p of Object.values(ln.pos)) { const st = eng.S[p.prod]; v += p.qty * (st && st.price != null ? st.price : p.px); } out[L.id] = v; }
