@@ -16,6 +16,7 @@ const MIN_HEAD = "time_utc,prod,open,high,low,close,trades,buy_pct,fast,building
 const iso = sec => new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, "Z");
 const num = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : String(+(+x).toPrecision(d || 10));
 const fix = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : (+x).toFixed(d);
+const LOG_FILE = /^(flags\.csv|paper-trades\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
 const expand = p => p.replace(/^~(?=$|\/)/, os.homedir());
 
 function git(dir, args, opts = {}) {
@@ -64,7 +65,8 @@ function createStore(cfg, log) {
     if (!cfg.push) return {ok: true, note: "push is off: logs stay in " + dir};
     if (fs.existsSync(path.join(dir, ".git"))) {
       const b = await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"]);
-      return b.ok && b.out === branch ? {ok: true} : {ok: false, note: `${dir} is a git folder but not on branch '${branch}' (it is on '${b.out}')`};
+      if (b.ok && b.out === branch) { const n = await cleanStray(); return {ok: true, note: n ? `removed ${n} stray non-log file(s) from the logs branch (they stay in its history)` : ""}; }
+      return {ok: false, note: `${dir} is a git folder but not on branch '${branch}' (it is on '${b.out}')`};
     }
     let url = cfg.repoUrl;
     if (!url) { const r = await git(sourceDir, ["remote", "get-url", "origin"]); if (!r.ok) return {ok: false, note: "could not find the repo address (set repoUrl in config.local.json)"}; url = r.out; }
@@ -75,11 +77,12 @@ function createStore(cfg, log) {
     if (!remote.ok) return {ok: false, note: "cannot reach the repo: " + remote.err.split("\n")[0]};
     let r;
     if (remote.out) r = await git(path.dirname(dir), ["clone", "--branch", branch, "--single-branch", url, tmp], {timeout: 180000});
-    else {
-      r = await git(path.dirname(dir), ["clone", "--no-checkout", url, tmp], {timeout: 180000});
+    else {                                              // no logs branch yet: start one from an empty repo so nothing from main can come along
+      fs.mkdirSync(tmp, {recursive: true});
+      r = await git(tmp, ["init", "-q"]);
+      if (r.ok) r = await git(tmp, ["symbolic-ref", "HEAD", "refs/heads/" + branch]);
+      if (r.ok) r = await git(tmp, ["remote", "add", "origin", url]);
       if (r.ok) {
-        await git(tmp, ["checkout", "--orphan", branch]);
-        await git(tmp, ["rm", "-rf", "--cached", "."]);
         fs.writeFileSync(path.join(tmp, "README.md"), "# Coin Candles logs\n\nWritten by `server/logger.js`. Flags, paper trades, minute data and `summary.md`. Times are UTC.\n");
         fs.writeFileSync(path.join(tmp, ".gitignore"), ".state/\n");
         await git(tmp, ["add", "README.md", ".gitignore"]);
@@ -95,12 +98,23 @@ function createStore(cfg, log) {
     return {ok: true, note: had.length ? "joined existing files in " + dir : ""};
   }
 
+  // The logs branch should hold log files only. If anything else got committed (e.g. source files), take it out again.
+  async function cleanStray() {
+    const ls = await git(dir, ["ls-files"]); if (!ls.ok) return 0;
+    const stray = ls.out.split("\n").filter(f => f && !LOG_FILE.test(f));
+    if (!stray.length) return 0;
+    await git(dir, ["rm", "-r", "-q", "--ignore-unmatch", "--", ...stray]);
+    await git(dir, [...ident, "commit", "-q", "-m", "Remove non-log files from the logs branch"]);
+    return stray.length;
+  }
+
   let pushing = false;
   async function commitPush(message) {
     if (!cfg.push || pushing) return {ok: true, skipped: true};
     pushing = true;
     try {
-      await git(dir, ["add", "-A"]);
+      const mine = fs.readdirSync(dir).filter(n => LOG_FILE.test(n));
+      if (mine.length) await git(dir, ["add", "--", ...mine]);
       const st = await git(dir, ["status", "--porcelain"]);
       if (!st.out) return {ok: true, skipped: true};
       const c = await git(dir, [...ident, "commit", "-m", message]);
