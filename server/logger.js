@@ -15,6 +15,7 @@ const {createFeed, fetchRecent, getJson, REST} = require("./feed");
 const summary = require("./summary");
 const rulesReg = require("./rules");
 const hoursMod = require("./hours");
+const {createNotifier} = require("./notify");
 
 const argv = process.argv.slice(2), has = f => argv.includes(f), val = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const ts = () => new Date().toISOString().slice(11, 19) + "Z";
@@ -77,8 +78,11 @@ async function main() {
 
   let paper = null, counts = {flags: 0, trades: 0, wins: 0};
   const startedMs = Date.now(), health = {reconnects: 0, backfills: 0, sleeps: 0}, tradeN = {}; let beatMs = startedMs, btcLastMs = null, btcWarned = false;
+  const notifier = createNotifier(cfg, log);
+  if (notifier.enabled) log("Phone alerts on (ntfy): " + (cfg.ntfy.levels || ["conf"]).join(", ") + " flags are sent to the ntfy server.");
   const eng = createEngine({
     onFlag: (e, live) => {
+      notifier.onFlag(e, live);
       if (live) {
         counts.flags++;
         const c = e.btc || {};
