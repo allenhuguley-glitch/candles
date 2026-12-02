@@ -1,5 +1,5 @@
 {
-  "coins": ["BTC-USD", "ETC-USD", "FIGHT-USD", "ADA-USD", "HYPE-USD", "VVV-USD"],
+  "coins": ["BTC-USD", "ETH-USD", "FIGHT-USD", "ADA-USD", "HYPE-USD", "VVV-USD"],
   "logDir": "~/candles-logs",
   "logsBranch": "logs",
   "repoUrl": "",
