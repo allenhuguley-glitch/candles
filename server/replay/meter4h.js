@@ -66,6 +66,9 @@ if (eps.length >= 8) {
   }
 }
 
+const {progress} = require("./progress");
+progress("4-hour meter buckets (net after fee)", eps, BK.slice(1).map(([n, f]) => [n, f]), r => r.n15);
+
 // ---- missed moves: what did the 4h meter say before a 2% move, by direction and by whether a flag existed ----
 const mm = [], seenM = new Set();
 for (const r of read("missed-moves.csv")) { const key = r.time_utc + r.prod + r.dir; if (seenM.has(key)) continue; seenM.add(key); const t = Date.parse(r.time_utc), m = meter(r.prod, t); if (m) mm.push({dir: r.dir, flag: r.flag, m}); }

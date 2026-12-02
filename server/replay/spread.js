@@ -33,5 +33,7 @@ console.log("  bucket".padEnd(22) + "n".padStart(4) + "  mean spread  net after 
 for (const [name, fn] of [["all", () => true], ["spread < 0.5%", r => r.sp < 0.5], ["0.5% - 1%", r => r.sp >= 0.5 && r.sp < 1], ["1% - 2%", r => r.sp >= 1 && r.sp < 2], ["2% and wider", r => r.sp >= 2]]) {
   const s = eps.filter(fn); if (!s.length) { console.log("  " + name.padEnd(20) + "0".padStart(4)); continue; }
   console.log("  " + name.padEnd(20) + String(s.length).padStart(4) + (mean(s.map(r => r.sp)).toFixed(2) + "%").padStart(14) + (mean(s.map(r => r.chg - fee)).toFixed(2) + "%").padStart(15) + (mean(s.map(r => r.chg - fee - r.sp)).toFixed(2) + "%").padStart(22)); }
+const {progress} = require("./progress");
+progress("spread buckets (net after fee and spread)", eps, [["spread < 0.5%", r => r.sp < 0.5], ["spread < 1%", r => r.sp < 1], ["spread 1% or wider (what a cap would skip)", r => r.sp >= 1]], r => r.chg - fee - r.sp);
 console.log("\nBy coin: " + [...new Set(eps.map(r => r.prod))].map(c => { const s = eps.filter(r => r.prod === c); return `${c.replace("-USD", "")} n=${s.length} spread ${mean(s.map(r => r.sp)).toFixed(2)}% net ${mean(s.map(r => r.chg - fee - r.sp)).toFixed(2)}%`; }).join("; "));
 console.log("\nReading guide: nothing here is a rule. Adoption needs 30+ independent episodes, +0.5 pts mean net in both time halves and on 2+ coins/days, beats control.");
