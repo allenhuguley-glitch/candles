@@ -90,7 +90,7 @@ function createEngine(hooks = {}) {
     N.t = now; nearSeen.push({prod: st.prod, lvl: "near-" + lvl, w: Math.round(now * 1000)}); nearSeen = nearSeen.filter(x => x.w > now * 1000 - 7200e3);
     const w = Math.round(now * 1000), bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     pending.push({prod: st.prod, lvl: "near-" + lvl, near: true, why: why.join("+"), w, p, mv: +(mv * 100).toFixed(2), buy: Math.round(buy * 100), bar: +((lvl === "conf" ? PUMP_CONF * J : J) * 100).toFixed(2), vr: +ratio.toFixed(2),
-      bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2), m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, b0: btcPrice(), rb: [null, null, null],
+      bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2), m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, b0: btcPrice(), bid: st.bid || null, ask: st.ask || null, rb: [null, null, null],
       r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live});
   }
 
@@ -207,7 +207,7 @@ function createEngine(hooks = {}) {
     const b = st.bar; if (!b) return; st.bar = null;
     if (b.n > 0) { st.mins.push({m: b.m, c: b.c}); while (st.mins.length > 160) st.mins.shift(); }
     if (hooks.onMinute && b.n > 0) hooks.onMinute({prod: st.prod, m: b.m, o: b.o, h: b.h, l: b.l, c: b.c, n: b.n, buyPct: b.tot > 0 ? b.buy / b.tot * 100 : null,
-      fast: st.fastNow, build: st.buildNow});
+      fast: st.fastNow, build: st.buildNow, spr: b.sn > 0 ? {avg: b.ss / b.sn, max: b.sm, bid: b.bid, ask: b.ask, n: b.sn} : null});
   }
 
   // ---- feeding trades in ----
@@ -218,8 +218,9 @@ function createEngine(hooks = {}) {
     st.price = tk.p; if (tk.bid > 0) st.bid = tk.bid; if (tk.ask > 0) st.ask = tk.ask;
     const m = Math.floor(t / 60) * 60;
     if (st.bar && st.bar.m !== m) closeBar(st);
-    if (!st.bar) st.bar = {m, o: tk.p, h: tk.p, l: tk.p, c: tk.p, n: 0, buy: 0, tot: 0};
+    if (!st.bar) st.bar = {m, o: tk.p, h: tk.p, l: tk.p, c: tk.p, n: 0, buy: 0, tot: 0, sn: 0, ss: 0, sm: 0, bid: 0, ask: 0};
     const b = st.bar; b.c = tk.p; if (tk.p > b.h) b.h = tk.p; if (tk.p < b.l) b.l = tk.p; b.n++;
+    if (st.bid > 0 && st.ask >= st.bid) { const sp = (st.ask / st.bid - 1) * 100; b.sn++; b.ss += sp; if (sp > b.sm) b.sm = sp; b.bid = st.bid; b.ask = st.ask; }
     if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) { const d = tk.size * tk.p; b.tot += d; if (tk.side === "buy") b.buy += d; }
     // state, exactly as updateState in the app
     st.hist.push({t, p: tk.p}); while (st.hist.length && st.hist[0].t < t - 200) st.hist.shift();

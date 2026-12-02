@@ -71,7 +71,7 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   const rd = name => fs.readFileSync(path.join(dir, name), "utf8").trim().split("\n");
   check("Registry loads: set r1 with its components and no problems", info.set === "r1" && info.components.includes("meters@1") && !info.problems.length && /^[0-9a-f]{10}$/.test(info.fingerprint), info.set + " " + info.fingerprint);
   check("Older flags, signals and trades files get the rules column; old rows keep it empty",
-    [["flags.csv", H.flags, ",rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct", 4], ["signals.csv", H.sig, ",rules", 1], ["paper-trades.csv", H.trade, ",rules,btc_chg_pct", 2]].every(([f, h, tail, add]) => { const r = rd(f); return r[0] === h + tail && r.every(x => x.split(",").length === n(h) + add) && r[1].endsWith(",".repeat(add)); }));
+    [["flags.csv", H.flags, ",rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct,bid,ask,spread_pct", 7], ["signals.csv", H.sig, ",rules", 1], ["paper-trades.csv", H.trade, ",rules,btc_chg_pct", 2]].every(([f, h, tail, add]) => { const r = rd(f); return r[0] === h + tail && r.every(x => x.split(",").length === n(h) + add) && r[1].endsWith(",".repeat(add)); }));
   const e = {prod: "X-USD", lvl: "early", w: 1764700000000, p: 1, mv: 1, buy: 80, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 0.99, ask: 1, r: [1, 1, 1], hi: 1, lo: 1};
   s.appendOpen(e); const mid = e.rules;
   const s2 = createStore(Object.assign({}, cfg, {rulesSet: "r2"}), () => {});                  // the rules change while this flag is still being followed
@@ -80,7 +80,7 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   const last = (f, col) => { const r = rd(f), h = r[0].split(","); return r[r.length - 1].split(",")[h.indexOf(col || "rules")]; };
   check("A flag is stamped when it fires: its finished row keeps that set even if the rules changed meanwhile", mid === "r1" && last("flags-open.csv") === "r1" && last("flags.csv") === "r1");
   s2.appendFlag(Object.assign({}, e, {w: e.w + 5000, b0: 100, rb: [100.1, 100.5, 99]}));
-  check("Bitcoin's move after the flag lands in btc_chg_1m/5m/15m_pct; a flag without Bitcoin prices leaves them empty", last("flags.csv", "btc_chg_1m_pct") === "0.100" && last("flags.csv", "btc_chg_5m_pct") === "0.500" && last("flags.csv", "btc_chg_15m_pct") === "-1.000" && rd("flags.csv").slice(-2)[0].endsWith(",,,"));
+  check("Bitcoin's move after the flag lands in btc_chg_1m/5m/15m_pct; a flag without Bitcoin prices leaves them empty", last("flags.csv", "btc_chg_1m_pct") === "0.100" && last("flags.csv", "btc_chg_5m_pct") === "0.500" && last("flags.csv", "btc_chg_15m_pct") === "-1.000" && (() => { const r = rd("flags.csv"), h = r[0].split(","), c = r[r.length - 2].split(","); return ["btc_chg_1m_pct", "btc_chg_5m_pct", "btc_chg_15m_pct"].every(k => c[h.indexOf(k)] === ""); })());
   check("Signals and trades carry the set in force when written", last("signals.csv") === "r2" && last("paper-trades.csv") === "r2");
   check("rules-history.csv: first start recorded once, a restart with nothing changed adds nothing", rulesReg.record(s, info) === "first_record" && rulesReg.record(s, info) === null && rd("rules-history.csv").length === 2);
   check("A new set is recorded as new_set", rulesReg.record(s, Object.assign({}, info, {set: "r2"})) === "new_set");
