@@ -62,6 +62,7 @@ function createPaper(cfg, eng, hooks = {}) {
   }
 
   function enter(L, ln, pd, tk) {
+    if (hooks.entriesOpen && !hooks.entriesOpen(tk.t)) { ln.missed++; if (L.lvl !== "control") say(L, pd, "missed", "outside_run_hours"); return; }     // too close to the end of the run hours for the trade to finish inside them
     const px = tk.ask > 0 ? tk.ask : tk.p * (1 + P.slipPct / 100);
     const qty = r8(P.spend / px), feeIn = qty * px * fee("taker");
     if (!(qty > 0) || ln.cash < qty * px + feeIn) { ln.missed++; if (L.lvl !== "control") say(L, pd, "missed", "no_cash"); return; }
@@ -111,7 +112,7 @@ function createPaper(cfg, eng, hooks = {}) {
         else if (P.exitOnBearish && now - pos.t >= P.minHoldS && bearish(eng.build(pos.prod)) && st && st.price != null) exit(L, ln, pos, now, sellPx({p: st.price, bid: st.bid}, st), "bearish", "taker");
       }
     }
-    if (live && P.controlEveryMin > 0) {                  // control lane: a buy per coin every controlEveryMin minutes, staggered, no signal
+    if (live && P.controlEveryMin > 0 && (!hooks.entriesOpen || hooks.entriesOpen(now))) {                  // control lane: a buy per coin every controlEveryMin minutes, staggered, no signal
       // Control buys only coins that flagged within the last controlPoolH hours, so it faces the same coins and markets as the flag lanes
       // (a quiet coin like BTC can never reach +3% and would only add fee drag to the comparison).
       if (!seeded) { seeded = true; for (const e of (eng.recentKeys ? eng.recentKeys() : [])) flagSeen[e.prod] = Math.max(flagSeen[e.prod] || 0, e.w / 1000); }
@@ -127,8 +128,13 @@ function createPaper(cfg, eng, hooks = {}) {
     }
   }
 
+  function closeAll(now) {                                  // end of the run hours: sell anything still open at the bid
+    for (const L of LANES) { const ln = lanes[L.id];
+      for (const pos of Object.values(ln.pos)) { const st = eng.S[pos.prod]; if (st && st.price != null) exit(L, ln, pos, now, sellPx({p: st.price, bid: st.bid}, st), "window_end", "taker"); } }
+  }
+
   return {
-    LANES, params: P, onFlag, onTrade, onTick,
+    LANES, params: P, onFlag, onTrade, onTick, closeAll,
     lanes: () => lanes,
     snapshot: () => ({lanes, nextControl, flagSeen}),
     restore(s) { if (s && s.lanes) { fresh(); for (const id of Object.keys(s.lanes)) if (lanes[id]) lanes[id] = Object.assign(lanes[id], s.lanes[id]); nextControl = s.nextControl || {}; flagSeen = s.flagSeen || {}; } },

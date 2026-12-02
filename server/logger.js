@@ -14,6 +14,7 @@ const {createStore, git, iso} = require("./logstore");
 const {createFeed, fetchRecent, getJson, REST} = require("./feed");
 const summary = require("./summary");
 const rulesReg = require("./rules");
+const hoursMod = require("./hours");
 
 const argv = process.argv.slice(2), has = f => argv.includes(f), val = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const ts = () => new Date().toISOString().slice(11, 19) + "Z";
@@ -22,7 +23,7 @@ const log = m => console.log(`[${ts()}] ${m}`);
 function loadConfig() {
   const read = f => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code !== "ENOENT") { console.error("Problem reading " + f + ": " + e.message); process.exit(1); } return {}; } };
   const base = read(path.join(__dirname, "config.json")), local = read(val("--config") || path.join(__dirname, "config.local.json"));
-  const cfg = Object.assign({}, base, local, {fees: Object.assign({}, base.fees, local.fees), paper: Object.assign({}, base.paper, local.paper)});
+  const cfg = Object.assign({}, base, local, {fees: Object.assign({}, base.fees, local.fees), paper: Object.assign({}, base.paper, local.paper), runHours: Object.assign({}, base.runHours, local.runHours)});
   if (has("--no-push")) cfg.push = false;
   cfg.coins = [...new Set((cfg.coins || []).map(c => String(c).trim().toUpperCase().replace(/^([A-Z0-9]+)$/, "$1-USD")))];
   if (!cfg.coins.includes("BTC-USD")) cfg.coins.unshift("BTC-USD");          // Bitcoin is always recorded: the other coins are measured against it
@@ -65,6 +66,8 @@ async function main() {
   console.log("Coins: " + cfg.coins.join(", ") + "\nStop it any time with Ctrl+C: it saves and pushes first.\n");
 
   const store = createStore(cfg, log), root = path.join(__dirname, "..");
+  const hours = hoursMod.create(cfg); let inBreak = !hours.inWindow(Date.now() / 1000);
+  log(`Run hours: ${hours.label}${hours.enabled ? ". Outside them nothing is read, logged or traded (hard break)." : "."}${inBreak ? " It is a break now: waiting for the window to open." : ""}`);
   for (const m of cfg.rulesInfo.problems) log("RULES REGISTRY PROBLEM: " + m);
   const rc = rulesReg.record(store, cfg.rulesInfo);
   log(`Rules set ${cfg.rulesSet} (${cfg.rulesInfo.components || "none listed"})` + (rc === "WARNING_numbers_changed_without_new_set" ? " — WARNING: a rule or paper setting number changed since the last start but the set name did not. Add a new set in server/rules.json so old and new rows are not mixed." : rc ? ` — recorded in rules-history.csv (${rc}).` : "."));
@@ -91,6 +94,7 @@ async function main() {
   });
   paper = createPaper(cfg, eng, {
     onSignal: s => store.appendSignal(s),
+    entriesOpen: t => hours.entriesOpen(t, cfg.paper.maxHoldMin),
     onEnter: (lane, p) => log(`PAPER BUY  [${lane}] ${p.prod} $${fmtP(p.px)} · $${(p.qty * p.px).toFixed(2)}`),
     onClosed: r => { counts.trades++; if (r.netUsd > 0) counts.wins++; store.appendTrade(r);
       log(`PAPER SELL [${r.lane}] ${r.prod} $${fmtP(r.exitPx)} (${r.reason}) · ${pctS(r.netPct)} after fees · ${r.netUsd >= 0 ? "+" : "-"}$${Math.abs(r.netUsd).toFixed(2)}`); },
@@ -102,7 +106,7 @@ async function main() {
   // ---- feed, backfill, ticks ----
   let wakePush = false, replaying = true, lastTickT = saved && saved.lastTickT ? saved.lastTickT : null, lastSeenMs = saved && saved.lastSeenMs ? saved.lastSeenMs : null, stopping = false;
   const feed = createFeed(cfg.coins, {
-    onTrade: (prod, tk) => { lastSeenMs = Date.now(); tradeN[prod] = (tradeN[prod] || 0) + 1; if (prod === "BTC-USD") { btcLastMs = lastSeenMs; btcWarned = false; } eng.ingest(prod, tk, true); },
+    onTrade: (prod, tk) => { lastSeenMs = Date.now(); if (!hours.inWindow(tk.t)) return; tradeN[prod] = (tradeN[prod] || 0) + 1; if (prod === "BTC-USD") { btcLastMs = lastSeenMs; btcWarned = false; } eng.ingest(prod, tk, true); },
     onConnected: () => queueBackfill(),
     onDown: () => { replaying = true; health.reconnects++; },
   }, log);
@@ -125,7 +129,7 @@ async function main() {
       catch (e) { log(`backfill skipped for ${prod}: ${e.message}`); }
     }));
     all.sort((a, b) => a.t - b.t || a.id - b.id);
-    replay(all);
+    replay(hours.enabled ? all.filter(x => hours.inWindow(x.t)) : all);               // trades from the break are never used, not even to warm up
     const end = Date.now() / 1000; let next = Math.floor(lastTickT != null ? Math.max(lastTickT, all.length ? all[all.length - 1].t : 0) : end) + 1;
     while (next <= end) { eng.tick(next, false); next++; }
     lastTickT = end;
@@ -135,6 +139,14 @@ async function main() {
   }
   const tickTimer = setInterval(() => {
     const now = Date.now() / 1000;
+    if (!hours.inWindow(now)) {                                          // hard break
+      if (!inBreak) {
+        inBreak = true; paper.closeAll(now); eng.flush();                // nothing stays open across the break (entries stop a hold limit before it, so this is only a safety net)
+        log(`Hard break: ${hours.label} is over. Logging and paper trading are paused until the window opens again.`); pushNow("end of run hours");
+      }
+      return;
+    }
+    if (inBreak) { inBreak = false; lastTickT = null; log("Run hours started: logging again (catching up on the first minutes of the window)."); queueBackfill(); return; }
     if (lastTickT != null && now - lastTickT > 8 && !replaying) {        // the Mac slept or the program froze: get what was missed
       log(`Paused for ${Math.round(now - lastTickT)} s (sleep?). Reconnecting and catching up.`); replaying = true; health.sleeps++; wakePush = true; feed.connect(); return;
     }
@@ -147,6 +159,7 @@ async function main() {
   const snapshot = () => ({engine: eng.snapshot(), paper: paper.snapshot(), lastId: feed.lastId, lastTickT, lastSeenMs});
   const stateTimer = setInterval(() => store.saveState(snapshot()), 30000);
   function heartbeat() {
+    if (!hours.inWindow(Date.now() / 1000)) return;
     const nowMs = Date.now(), mins = Math.max(1 / 60, (nowMs - beatMs) / 60000), eq = paper.lanes();
     const tpm = cfg.coins.map(c => `${c.replace("-USD", "")}:${((tradeN[c] || 0) / mins).toFixed(1)}`).join(";");
     store.appendBeat({t: nowMs / 1000, started: startedMs / 1000, uptimeS: (nowMs - startedMs) / 1000, reconnects: health.reconnects, backfills: health.backfills, sleeps: health.sleeps,

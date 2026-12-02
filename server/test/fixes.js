@@ -105,6 +105,46 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   check("Bitcoin itself and a coin with under 40 minutes of history read blank", eng.relStats("BTC-USD", now) === null && (() => { const e2 = createEngine({}); for (let m = 0; m < 20; m++) for (const p of ["BTC-USD", "F-USD"]) e2.ingest(p, {t: t0 + m * 60 + 30, p: 10 + m, size: 1, side: "buy", bid: 10, ask: 10}, true); return e2.relStats("F-USD", t0 + 1200) === null; })());
 }
 
+// ---- 2e. run hours (hard break): window maths, no paper entry too close to the end, forced close, reports ignore rows outside the window
+{
+  const hoursMod = require("../hours"), at = z => Date.parse(z) / 1000;
+  const H = hoursMod.create({runHours: {enabled: true, tz: "America/Chicago", start: "08:00", end: "23:00"}});
+  check("Window 08:00-23:00 Central in winter (UTC-6): 13:59:59Z is out, 14:00Z is in, 04:59Z is in, 05:00Z is out",
+    !H.inWindow(at("2026-12-02T13:59:59Z")) && H.inWindow(at("2026-12-02T14:00:00Z")) && H.inWindow(at("2026-12-03T04:59:59Z")) && !H.inWindow(at("2026-12-03T05:00:00Z")));
+  check("Window follows Central time in summer (UTC-5): 08:00 is 13:00Z", !H.inWindow(at("2026-07-01T12:59:59Z")) && H.inWindow(at("2026-07-01T13:00:00Z")));
+  check("A window that crosses midnight works, and runHours off means always on", hoursMod.create({runHours: {enabled: true, tz: "America/Chicago", start: "22:00", end: "06:00"}}).inWindow(at("2026-12-03T05:00:00Z")) === true
+    && hoursMod.create({runHours: {enabled: true, tz: "America/Chicago", start: "22:00", end: "06:00"}}).inWindow(at("2026-12-02T18:00:00Z")) === false && hoursMod.create({}).inWindow(at("2026-12-02T10:00:00Z")) === true);
+  check("No new paper entry when a 15-minute trade could not finish inside the window", H.entriesOpen(at("2026-12-03T04:43:00Z"), 15) === true && H.entriesOpen(at("2026-12-03T04:44:00Z"), 15) === false && H.entriesOpen(at("2026-12-02T10:00:00Z"), 15) === false);
+  const cfgP = JSON.parse(JSON.stringify(cfg0)); cfgP.paper.controlEveryMin = 0;
+  const mkE = () => ({S: {"A-USD": {price: 1, bid: 1, ask: 1}}, build: () => 0, btcContext: () => null, recentKeys: () => []});
+  const sigs = [], closed = []; let open = false;
+  const p = createPaper(cfgP, mkE(), {onSignal: x => sigs.push(x), onClosed: x => closed.push(x), entriesOpen: () => open});
+  const flag = w => ({prod: "A-USD", lvl: "conf", w: w * 1000, p: 1, bl: 0.2, btc: {bl: 0}});
+  p.onFlag(flag(100000), true); p.onTrade("A-USD", {t: 100003, p: 1, size: 1, side: "buy", bid: 1, ask: 1}, true);
+  check("Entry refused outside the entry window: signal logged as missed, reason outside_run_hours", sigs.some(x => x.lane === "conf" && x.result === "missed" && x.reason === "outside_run_hours") && !sigs.some(x => x.result === "entered"));
+  open = true; p.onFlag(flag(100100), true); p.onTrade("A-USD", {t: 100103, p: 1, size: 1, side: "buy", bid: 1, ask: 1}, true);
+  check("Entry allowed when the window is open", sigs.some(x => x.result === "entered"));
+  p.closeAll(100200);
+  check("closeAll sells every open position with reason window_end", closed.length > 0 && closed.every(r => r.reason === "window_end") && Object.values(p.lanes()).every(l => Object.keys(l.pos).length === 0), closed.length + " closed");
+  // summary.md ignores rows outside the window
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-hrs-")), cfgS = Object.assign(JSON.parse(JSON.stringify(cfg0)), {logDir: dir, push: false, rulesSet: "r1"});
+  const st = createStore(cfgS, () => {}), fl = w => ({prod: "X-USD", lvl: "early", w, p: 1, mv: 1, buy: 80, bl: 0, fl: 0, m5: 0, btc: null, live: true, r: [1.01, 1.02, 1.03], hi: 1.04, lo: 0.99});
+  st.appendFlag(fl(Date.parse("2026-12-02T15:00:00Z"))); st.appendFlag(fl(Date.parse("2026-12-02T10:00:00Z")));           // 09:00 and 04:00 Central
+  const sm = require("../summary").build(st, cfgS);
+  check("summary.md counts only the flag inside the run hours", /All flags \(1\)/.test(sm) && !/All flags \(2\)/.test(sm));
+  // scorecard: the overnight break is not a data hole, and its rows are not scored
+  const sdir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-hrs2-")), rowsM = [];
+  const addMin = (from, to) => { for (let t = Date.parse(from) / 1000; t <= Date.parse(to) / 1000; t += 60) rowsM.push([new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z"), "BTC-USD", 60000, 60010, 59990, 60000, 100, 50, 0, 0].join(",")); };
+  addMin("2026-12-02T03:00:00Z", "2026-12-02T04:59:00Z"); addMin("2026-12-02T10:00:00Z", "2026-12-02T11:00:00Z"); addMin("2026-12-02T14:00:00Z", "2026-12-02T16:00:00Z");   // the 10:00-11:00Z rows are in the break
+  fs.writeFileSync(path.join(sdir, "minute-2026-12-02.csv"), "time_utc,prod,open,high,low,close,trades,buy_pct,fast,building\n" + rowsM.join("\n") + "\n");
+  const run = extra => { const o = path.join(sdir, "r" + extra.length + ".md"); spawnSync("node", [path.join(__dirname, "../scorecard/scorecard.js"), sdir, "--out", o, "--no-history", ...extra], {encoding: "utf8"}); return fs.readFileSync(o, "utf8"); };
+  const rowOf = (rep, id) => (rep.split("\n").find(l => l.startsWith("| " + id + " |")) || "").split("|").map(x => x.trim());
+  const win = run([]), all = run(["--all-hours"]);
+  check("Scorecard says which run hours it used, and the overnight break is not counted as a BTC gap", /Run hours 08:00 to 23:00 America\/Chicago/.test(win) && /^0 min/.test(rowOf(win, "C2")[4] || rowOf(win, "C2").slice(3).join(" ")), rowOf(win, "C2").join(" ").slice(0, 90));
+  check("Without the window the same data shows a long gap", /Run hours: all hours scored/.test(all) && !/^0 min/.test(rowOf(all, "C2")[4] || ""), rowOf(all, "C2").join(" ").slice(0, 90));
+  fs.rmSync(dir, {recursive: true, force: true}); fs.rmSync(sdir, {recursive: true, force: true});
+}
+
 // ---- 3. start.command with a hand-edited config.json
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-sc-")), origin = path.join(root, "o.git"), a = path.join(root, "a"), b = path.join(root, "b");

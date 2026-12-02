@@ -30,6 +30,16 @@ const readCsv = f => {
 };
 const n = x => (x === "" || x == null || x === undefined) ? null : (Number.isFinite(+x) ? +x : null);
 const T = s => Date.parse(s) / 1000;
+// Run hours (server/config.json `runHours`, overridden by config.local.json): rows outside them are never scored, and the
+// continuity / uptime / hours-covered checks count only minutes inside them. `--all-hours` scores everything.
+const HOURS = (() => {
+  if (argv.includes("--all-hours")) return null;
+  const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(here, "..", f), "utf8")); } catch (e) { return {}; } };
+  const b = rd("config.json"), l = rd("config.local.json"), h = require("../hours").create({runHours: Object.assign({}, b.runHours, l.runHours)});
+  return h.enabled ? h : null;
+})();
+const inRun = (r, col) => !HOURS || HOURS.inWindow(T(r[col]));
+const winMinutes = (a, b) => { if (!HOURS) return (b - a) / 60 + 1; let c = 0; for (let t = a; t <= b; t += 60) if (HOURS.inWindow(t)) c++; return c; };
 const med = a => { a = a.filter(x => x != null && Number.isFinite(x)).sort((x, y) => x - y); if (!a.length) return null; const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
 const mean = a => { a = a.filter(x => x != null && Number.isFinite(x)); return a.length ? a.reduce((s, x) => s + x, 0) / a.length : null; };
 const sd = a => { const m = mean(a); if (a.length < 2) return null; return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
@@ -41,9 +51,10 @@ const sg = (x, d = 2) => x == null ? "n/a" : (x >= 0 ? "+" : "") + x.toFixed(d);
 // ---------------------------------------------------------------- load
 const files = fs.readdirSync(dir);
 const flagsCsv = readCsv(path.join(dir, "flags.csv")), tradesCsv = readCsv(path.join(dir, "paper-trades.csv"));
+flagsCsv.rows = flagsCsv.rows.filter(r => inRun(r, "time_utc")); tradesCsv.rows = tradesCsv.rows.filter(r => inRun(r, "entry_utc"));
 const minFiles = files.filter(f => /^minute-\d{4}-\d{2}-\d{2}\.csv$/.test(f)).sort();
 let minRows = [], minBad = 0, minLines = 0;
-for (const f of minFiles) { const c = readCsv(path.join(dir, f)); minRows = minRows.concat(c.rows); minBad += c.bad; minLines += c.lines; }
+for (const f of minFiles) { const c = readCsv(path.join(dir, f)); minRows = minRows.concat(c.rows.filter(r => inRun(r, "time_utc"))); minBad += c.bad; minLines += c.lines; }
 
 // flags
 const seenF = new Set(); let flagDupes = 0;
@@ -73,7 +84,7 @@ const mins = minRows.map(r => ({t: T(r.time_utc), prod: r.prod, o: n(r.open), h:
 const byProd = {}; for (const m of mins) (byProd[m.prod] = byProd[m.prod] || {})[m.t] = m;
 const seenM = new Set(); let minDupes = 0; for (const r of minRows) { const k = r.time_utc + "|" + r.prod; if (seenM.has(k)) minDupes++; else seenM.add(k); }
 const tMin = mins.length ? Math.min(...mins.map(m => m.t)) : null, tMax = mins.length ? Math.max(...mins.map(m => m.t)) : null;
-const spanMin = tMin == null ? 0 : (tMax - tMin) / 60 + 1;
+const spanMin = tMin == null ? 0 : winMinutes(tMin, tMax);
 const btc = byProd["BTC-USD"] || {};
 const btcTimes = Object.keys(btc).map(Number).sort((a, b) => a - b);
 
@@ -176,7 +187,7 @@ for (const m of mins) if (!(m.o > 0 && m.h >= m.l && m.h >= m.o && m.h >= m.c &&
 add("Data quality", "Q4", "Invalid or malformed rows", 2, "malformed lines + minute rows with impossible OHLC, as share of all rows; 0 pts at 1%, 100 at 0%; needs 100 rows", 100, minRows.length, () => invalid / (minRows.length + flags.length + trades.length), v => lin(v, 0.01, 0), v => (v * 100).toFixed(2) + "% (" + invalid + ")");
 // BTC continuity
 let missing = 0, longest = 0, expected = 0;
-if (btcTimes.length > 1) { expected = (btcTimes[btcTimes.length - 1] - btcTimes[0]) / 60 + 1; missing = expected - btcTimes.length; let run = 0; for (let t = btcTimes[0]; t <= btcTimes[btcTimes.length - 1]; t += 60) { if (btc[t]) run = 0; else { run++; longest = Math.max(longest, run); } } }
+if (btcTimes.length > 1) { expected = winMinutes(btcTimes[0], btcTimes[btcTimes.length - 1]); missing = expected - btcTimes.length; let run = 0; for (let t = btcTimes[0]; t <= btcTimes[btcTimes.length - 1]; t += 60) { if (HOURS && !HOURS.inWindow(t)) { run = 0; continue; } if (btc[t]) run = 0; else { run++; longest = Math.max(longest, run); } } }
 add("Data quality", "Q5", "BTC minute continuity", 1, "BTC minutes present / minutes between first and last BTC row (BTC trades every minute); 0 pts at 90%, 100 at 99.5%; needs 60 minutes", 60, expected, () => 1 - missing / expected, v => lin(v, 0.90, 0.995), pc);
 const inRange = flags.filter(f => { const r = byProd[f.prod] && byProd[f.prod][Math.floor(f.t / 60) * 60]; return r; });
 add("Data quality", "Q6", "Flag price matches its minute bar", 1, "share of flags whose price is inside [low,high] +/-0.3% of that minute's bar; 0 pts at 80%, 100 at 100%; needs 10 flags with a bar", 10, inRange.length,
@@ -188,7 +199,7 @@ add("Coverage/uptime", "C1", "Uptime in the recorded span", 3, "BTC minutes pres
 add("Coverage/uptime", "C2", "Longest BTC gap", 2, "longest run of consecutive missing BTC minutes; 0 pts at 30 min, 100 at <=2; needs a 60-minute span", 60, spanMin, () => longest, v => lin(v, 30, 2), v => v + " min");
 const hours = {}; for (const t of btcTimes) { const h = new Date(t * 1000).toISOString().slice(0, 13); hours[h] = (hours[h] || 0) + 1; }
 const hodOk = new Set(Object.entries(hours).filter(([h, c]) => c >= 45).map(([h]) => +h.slice(11, 13)));
-add("Coverage/uptime", "C3", "Hours-of-day covered", 2, "distinct UTC hours-of-day with >=45 BTC minutes / 24; 0 pts at 25%, 100 at 100%; needs a 24 h span", 24 * 60, spanMin, () => hodOk.size / 24, v => lin(v, 0.25, 1), pc);
+add("Coverage/uptime", "C3", "Hours-of-day covered", 2, "distinct UTC hours-of-day with >=45 BTC minutes / hours in the run window (24 if there is no hard break); 0 pts at 25%, 100 at 100%; needs 24 h of run hours", 24 * 60, spanMin, () => hodOk.size / (HOURS ? HOURS.windowHours : 24), v => lin(v, 0.25, 1), pc);
 
 // ---- Operations
 let commits = [];
@@ -205,6 +216,7 @@ add("Operations", "O4", "Paper-trade row consistency", 1, "share of trades where
 
 // ---------------------------------------------------------------- newer logs: flags-open.csv, signals.csv, heartbeat.csv
 const openCsv = readCsv(path.join(dir, "flags-open.csv")), sigCsv = readCsv(path.join(dir, "signals.csv")), beatCsv = readCsv(path.join(dir, "heartbeat.csv"));
+for (const c of [openCsv, sigCsv, beatCsv]) c.rows = c.rows.filter(r => inRun(r, "time_utc"));
 const isoS = t => new Date(t * 1000).toISOString().replace(/\.\d+Z$/, "Z");
 const fKey = f => isoS(f.t) + "|" + f.prod + "|" + f.lvl, flagByKey = {}; for (const f of flags) flagByKey[fKey(f)] = f;
 const sigRows = sigCsv.rows.filter(r => r.lane !== "control");
@@ -263,6 +275,7 @@ const conf = evidence >= 0.7 ? "OK" : evidence >= 0.4 ? "LOW" : "PROVISIONAL (mo
 const L = [];
 const push = s => L.push(s);
 push(`# Coin Candles scorecard`);
+push(HOURS ? `Run hours ${HOURS.label}: rows outside them are not scored.` : `Run hours: all hours scored.`);
 push(`Run ${new Date().toISOString().slice(0, 16)}Z on \`${path.resolve(dir)}\``);
 push(`Data: ${flags.length} flags (${done.length} with 15-min outcome, ${liveF.length} live, ${nEpDone} independent episodes), ${trades.length} paper-trade rows (${sig.length} distinct flag trades, ${ctl.length} control), ${minRows.length} minute rows in ${minFiles.length} file(s), ${tMin ? new Date(tMin * 1000).toISOString().slice(0, 16) + "Z to " + new Date(tMax * 1000).toISOString().slice(0, 16) + "Z" : "no span"} (${f2(spanMin, 0)} min).`);
 push("");
