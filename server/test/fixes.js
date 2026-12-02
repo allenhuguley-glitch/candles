@@ -105,6 +105,23 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   check("Bitcoin itself and a coin with under 40 minutes of history read blank", eng.relStats("BTC-USD", now) === null && (() => { const e2 = createEngine({}); for (let m = 0; m < 20; m++) for (const p of ["BTC-USD", "F-USD"]) e2.ingest(p, {t: t0 + m * 60 + 30, p: 10 + m, size: 1, side: "buy", bid: 10, ask: 10}, true); return e2.relStats("F-USD", t0 + 1200) === null; })());
 }
 
+// ---- 2f. near-miss log: a window at 80% of the flag bars is logged with its outcome, never traded, and real flags are unchanged
+{
+  const {createEngine} = require("../engine"), flagsSeen = [], nearsDone = [];
+  const eng = createEngine({onFlag: e => flagsSeen.push(e), onFlagDone: e => { if (e.near) nearsDone.push(e); }, onMinute() {}, onTrade() {}, onTick() {}});
+  let t = 1e9, px = 100; const tr = (p, size, side) => { eng.ingest("NEAR-USD", {t, p, size, side, bid: p * .9995, ask: p * 1.0005}, true); t += 0.5; };
+  for (let i = 0; i < 400; i++) { tr(px * (1 + (i % 2 ? 1 : -1) * 0.0001), 5 + (i % 3), i % 2 ? "buy" : "sell"); if (i % 2) eng.tick(Math.floor(t), true); }
+  for (let i = 0; i < 8; i++) tr(px * (1 + 0.0013 * (i + 1)), 6, "buy");        // +0.91% over 8 trades: above 80% of the 1% bar, below the bar itself
+  const open = eng.pending().filter(e => e.near);
+  check("A window at 91% of the Early bar is a near-miss, not a flag", open.length === 1 && flagsSeen.length === 0 && open[0].lvl === "near-early" && /move/.test(open[0].why), open[0] ? `${open[0].lvl} ${open[0].mv}% vs bar ${open[0].bar}%, missed: ${open[0].why}` : "none");
+  for (let i = 0; i < 8; i++) tr(px * 1.0104 * (1 - 0.0013 * (i + 1)), 6, "sell");     // falling back: no second near-miss inside 60 s, nothing else logged
+  check("At most one near-miss per coin per minute", eng.pending().filter(e => e.near).length === 1);
+  const st = createStore(Object.assign({}, cfg0, {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-near-"))}), () => {});
+  const e0 = open[0]; e0.r = [101, 101.5, 102]; e0.hi = 103; e0.lo = 99; st.appendNear(e0);
+  const rows = require("../summary").readCsv(st.file("near-misses.csv"));
+  check("near-misses.csv has the row with its outcomes and the missed checks", rows.length === 1 && rows[0].near === "near-early" && /move/.test(rows[0].why) && rows[0].p_15m === "102" && rows[0].bar_pct === "1.00", rows[0] ? JSON.stringify({near: rows[0].near, why: rows[0].why, move: rows[0].move_pct, bar: rows[0].bar_pct}) : "no row");
+  check("near-misses.csv counts as a log file (not stray)", /near-misses/.test(require("fs").readFileSync(path.join(__dirname, "../logstore.js"), "utf8").match(/const LOG_FILE = .*/)[0]));
+}
 // ---- 2e. run hours (hard break): window maths, no paper entry too close to the end, forced close, reports ignore rows outside the window
 {
   const hoursMod = require("../hours"), at = z => Date.parse(z) / 1000;

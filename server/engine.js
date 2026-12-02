@@ -11,6 +11,7 @@ const median = a => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1;
 const RECENT_S = 10, BASELINE_S = 60, VOL_ACCEL = 1.8, VOL_MIN_TRADES = 6, VOL_TYPICAL = 10;
 const MOVE_PCT = 0.10;
 const PUMP_BUY = 0.7, PUMP_SPAN = 20, PUMP_MULT = 3.3, PUMP_FLOOR = 0.01, PUMP_CONF = 0.7, PUMP_COOL = 60;
+const NEAR_REL = 0.8;   // near-miss log only: a window that reaches 80% of every flag threshold but is not a flag (not part of the flag rule, so not in PARAMS)
 const FAST = {k: "fast", flowS: 15, moveS: 30, minN: 4, minSpan: 12, tau: 4};
 const BUILD = {k: "slow", flowS: 90, moveS: 180, minN: 10, minSpan: 60, tau: 20};
 const CUE_ON = -0.30, CUE_OFF = -0.15;                       // Building "bearish" at or below -0.30
@@ -58,19 +59,37 @@ function createEngine(hooks = {}) {
   function pumpCheck(st, now, live) {
     const tp = st.tape; if (tp.length < 28) return;
     const a = tp.slice(-8), mv = a[7].p / a[0].p - 1;
-    if (mv < PUMP_FLOOR * PUMP_CONF || a[7].t - a[0].t > PUMP_SPAN) return;
+    if (mv < PUMP_FLOOR * PUMP_CONF * NEAR_REL || a[7].t - a[0].t > PUMP_SPAN) return;       // below even the near-miss floor
     let tot = 0, buys = 0; for (const q of a) { tot += q.size; if (q.side === "buy") buys += q.size; }
-    if (!(tot > 0 && buys / tot >= PUMP_BUY)) return;
+    if (!(tot > 0 && buys / tot >= PUMP_BUY * NEAR_REL)) return;
     const mvs = []; for (let i = 7; i < tp.length; i++) if (tp[i].t >= now - 100) mvs.push(Math.abs(tp[i].p / tp[i - 7].p - 1));
     const J = Math.max(PUMP_FLOOR, PUMP_MULT * median(mvs)), P = st.pump;
+    let hi = 0; for (const h of st.hist) if (h.t >= now - 120 && h.p > hi) hi = h.p;
+    const vs = volStats(st, now), heavy = !!(vs && vs.heavy), atHigh = a[7].p >= hi * 0.999, buyOk = buys / tot >= PUMP_BUY;
     const mark = lvl => {
       if (now - (P[lvl] ? P[lvl].t : -1e9) >= PUMP_COOL) { P[lvl] = {t: now, mv: mv * 100, buy: buys / tot * 100, J: J * 100}; flagLog(st, lvl, a[7].p, now, P[lvl], live); }
     };
-    if (mv >= J) mark("early");
-    if (mv >= PUMP_CONF * J && volAccelerating(st, now)) {
-      let hi = 0; for (const h of st.hist) if (h.t >= now - 120 && h.p > hi) hi = h.p;
-      if (a[7].p >= hi * 0.999) mark("conf");
-    }
+    const realEarly = mv >= J && buyOk && mv >= PUMP_FLOOR * PUMP_CONF, realConf = mv >= PUMP_CONF * J && buyOk && heavy && atHigh && mv >= PUMP_FLOOR * PUMP_CONF;
+    if (realEarly) mark("early");
+    if (realConf) mark("conf");
+    if (!realEarly && !realConf) nearCheck(st, now, live, a, mv, buys / tot, J, vs, hi);
+  }
+  // ---- near-miss log: windows that reach 80% of every threshold of a flag but are not flags. Same outcome tracking, no paper trade, own file. ----
+  function nearCheck(st, now, live, a, mv, buy, J, vs, hi) {
+    const P = st.pump, N = st.near || (st.near = {t: -1e9});
+    if (now - N.t < PUMP_COOL || (P.early && now - P.early.t < PUMP_COOL) || (P.conf && now - P.conf.t < PUMP_COOL)) return;   // one near-miss per coin per minute, and not next to a real flag
+    const p = a[7].p, ratio = vs && vs.ratio != null ? vs.ratio : 0, n = vs ? vs.recentN : 0;
+    const nearConf = mv >= NEAR_REL * PUMP_CONF * J && ratio >= NEAR_REL * VOL_ACCEL && n >= Math.ceil(VOL_MIN_TRADES * NEAR_REL) && p >= hi * (1 - 0.002);
+    const nearEarly = mv >= NEAR_REL * J;
+    if (!nearConf && !nearEarly) return;
+    const lvl = nearConf ? "conf" : "early", why = [];
+    if (mv < (lvl === "conf" ? PUMP_CONF * J : J)) why.push("move"); if (buy < PUMP_BUY) why.push("buy");
+    if (lvl === "conf" && !(vs && vs.heavy)) why.push("volume"); if (lvl === "conf" && p < hi * 0.999) why.push("high");
+    N.t = now;
+    const w = Math.round(now * 1000), bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
+    pending.push({prod: st.prod, lvl: "near-" + lvl, near: true, why: why.join("+"), w, p, mv: +(mv * 100).toFixed(2), buy: Math.round(buy * 100), bar: +((lvl === "conf" ? PUMP_CONF * J : J) * 100).toFixed(2), vr: +ratio.toFixed(2),
+      bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2), m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, b0: btcPrice(), rb: [null, null, null],
+      r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live});
   }
 
   // price change over the last `sec` seconds, from the 5-second samples
@@ -129,6 +148,7 @@ function createEngine(hooks = {}) {
     const bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
     const e = {prod: st.prod, lvl, w, p, mv: +f.mv.toFixed(2), buy: Math.round(f.buy), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
       m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, bid: st.bid || null, ask: st.ask || null, rate: rateStats(st, now), rel: relStats(st.prod, now), b0: btcPrice(), rb: [null, null, null], r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+    pending = pending.filter(x => !(x.near && x.prod === st.prod && w - x.w < PUMP_COOL * 1000));      // a near-miss just before a real flag was this flag arriving, not a miss
     pending.push(e);
     if (hooks.onFlag) hooks.onFlag(e, !!live);
   }

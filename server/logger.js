@@ -87,7 +87,7 @@ async function main() {
       store.appendOpen(e);
       if (paper) paper.onFlag(e, live);
     },
-    onFlagDone: e => store.appendFlag(e),
+    onFlagDone: e => (e.near ? store.appendNear(e) : store.appendFlag(e)),
     onMinute: r => store.appendMinute(r),
     onTrade: (prod, tk, live) => { if (paper) paper.onTrade(prod, tk, live); },
     onTick: (now, live) => { if (paper) paper.onTick(now, live); },
