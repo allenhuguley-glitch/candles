@@ -1,0 +1,2 @@
+run_utc,folder,flags,episodes,trades,minute_rows,span_min,overall,evidence_pct,Detection,Timing_Edge,Filters,Paper_vs_control,Exits,Data_quality,Coverage_uptime,Operations,D1,D2,D3,D4,D5,T1,T2,T3,T4,T5,F1,F2,F3,P1,P2,P3,P4,E1,E2,E3,E4,Q1,Q2,Q3,Q4,Q5,Q6,C1,C2,C3,O1,O2,O3,O4
+2026-12-02T05:24:00Z,candles-review,2,1,7,138,25,75.0,8,,,,,,100,,50,,,,,,,,,,,,,,,,,,,,,,,,100,100,,,,,,,0,100,100
