@@ -338,8 +338,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.4.0", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
+const APP_VERSION = "2.5.0", APP_DATE = "2026-12-02";
+const APP_NOTES = ["2.5.0: Warm start: when the app opens (or a coin is added) it first loads the last 10 minutes of trades for each coin and replays them through the meters, Building shading, cue, flags and Slow tab, so they have something to build from straight away. If that load fails or is slow the app just starts live as before",
+                  "2.4.0: Meters tab: red \"Building bearish: don't buy into it\" cue appears under the gauges when the fixed Building meter is at -0.30 or lower and stays until it recovers to -0.15 (so it does not flicker). It is a warning against buying into a falling move, not a sell signal",
                    "2.3.1: Building meters (fixed and adaptive) shade the inside of the gauge green when the reading has been rising for about a minute and red when it has been falling; needs a minute of meter history after opening the tab",
                    "2.3.0: With 2+ coins, tap a top chip to show or hide that coin in the current window (Charts, Ticker, Meters, Slow each remember their own choice); a border marks the visible coins",
                    "2.2.3: Bigger text: Text size setting (Normal / Large / Extra large, default Large) scales the whole app; Meters and Slow pages use larger base sizes, shorter window labels, two-line high/low, higher-contrast dim text and taller tab and chip buttons",
@@ -462,6 +463,57 @@ async function loadHistory(prod) {
     dirty.charts = true; schedule();
   } catch (e) { banner(`${exName(prod)} ${symOf(prod)}: candle history unavailable (${e.message}). Candles will build live.`); }
 }
+
+/* ---------- warm start: replay the last BACKFILL_S seconds of trades so meters don't start empty ---------- */
+const BACKFILL_S = 600;
+async function fetchRecent(prod) {          // recent trades, oldest first: [{t (ms), p, size, side (taker)}]
+  const cut = Date.now() - BACKFILL_S * 1000, out = [];
+  if (isBus(prod)) {
+    let url = `${BUS_REST}/api/v3/aggTrades?symbol=${bnSym(prod)}&startTime=${cut}&limit=1000`;
+    for (let pg = 0; pg < 5; pg++) {
+      const r = await fetchJson(url, 6000);
+      for (const x of r) out.push({t: x.T, p: +x.p, size: +x.q, side: x.m ? "sell" : "buy"});      // m = buyer was maker -> taker sold
+      if (r.length < 1000) break;
+      url = `${BUS_REST}/api/v3/aggTrades?symbol=${bnSym(prod)}&fromId=${r[r.length - 1].a + 1}&limit=1000`;
+    }
+  } else {
+    let after = "";
+    for (let pg = 0; pg < 6; pg++) {                      // newest first; "side" is the maker's side, so the taker is the opposite
+      const r = await fetchJson(`${REST}/products/${prod}/trades?limit=1000${after}`, 6000);
+      let done = !r.length;
+      for (const x of r) { const t = Date.parse(x.time); if (t < cut) done = true; else out.push({t, p: +x.price, size: +x.size, side: x.side === "buy" ? "sell" : "buy"}); }
+      if (done || r.length < 1000) break;
+      after = `&after=${r[r.length - 1].trade_id}`;
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+function warmMeters(st, t) {                // advance every meter's smoothing/shading/cue state to time t (the Meters tab does this while open)
+  const v = HORIZONS.map(H => leanAt(st, t, H)), a = ADAPT.map(H => adaptAt(st, t, H));
+  SLOWH.forEach(H => slowAt(st, t, H));
+  trendTint(st, "fix", v[2], t); trendTint(st, "ad", a[1], t); buildCue(st, v[2], t);
+}
+function applyBackfill(prod, T) {
+  const st = S[prod]; if (!st || !T.length || st._tickAt != null || st.tape) return;      // live data already started: don't mix
+  const n0 = nowS(), w0 = Date.now(), toS = ms => n0 - (w0 - ms) / 1000;
+  st.first = toS(T[0].t);
+  let next = toS(T[0].t) + 1;
+  for (const x of T) {
+    const now = toS(x.t);
+    while (next <= now) { warmMeters(st, next); next += 1; }
+    updateState(st, {price: x.p, size: x.size, side: x.side, decimals: decimalsOf(String(x.p)), bid: 0, ask: 0}, now);
+  }
+  while (next <= n0) { warmMeters(st, next); next += 1; }
+  st.price = T[T.length - 1].p; st.bf = T.length;
+  dirty.strip = dirty.charts = dirty.trade = dirty.board = true; schedule();
+}
+async function backfillAll() {
+  await Promise.all(["cb", "bus"].map(async ex => {
+    for (const p of keysOf(ex)) { const st = S[p]; if (!st || st.bfTried) continue; st.bfTried = true;
+      try { applyBackfill(p, await fetchRecent(p)); } catch (e) { console.warn("backfill skipped", p, e.message); } }
+  }));
+}
+function startFeeds() { Promise.race([backfillAll(), new Promise(r => setTimeout(r, 4000))]).then(connectAll); }      // a slow load never holds up the live feed for more than 4 s
 
 /* ---------- network helpers ---------- */
 async function fetchJson(url, ms = 8000) {
@@ -1515,7 +1567,7 @@ $("#s-save").onclick = () => {
   if (changedIv) for (const k of Object.keys(S)) S[k].bars = [];
   ensureState(); buildCharts(); buildChips();
   const changedFeed = prods.join() !== oldProducts;
-  if (changedFeed) connectAll();
+  if (changedFeed) startFeeds();
   if (changedFeed || changedIv) cfg.products.forEach(loadHistory);
   dirty.strip = dirty.charts = dirty.log = dirty.trade = true; paint();
   $("#sheet").classList.remove("open");
@@ -1546,7 +1598,7 @@ window.addEventListener("orientationchange", () => setTimeout(() => { dirty.char
 /* ---------- start ---------- */
 applyTheme(); applyTextSize(); ensureState(); buildCharts(); buildChips(); applyAwake();
 renderStrip(); renderTrade(); renderLog();
-connectAll(); cfg.products.forEach(loadHistory);
+startFeeds(); cfg.products.forEach(loadHistory);
 setInterval(pollHeld, 2000);
 setInterval(() => { dirty.charts = true; schedule(); }, 1000);     // roll candles over on time even without trades
 window.CC = {boardOf, cfg, S, marks, busBook, feeds, get trades() { return trades; }, get orders() { return orders; }, replay, parseOrder, parsePriceSpec,
