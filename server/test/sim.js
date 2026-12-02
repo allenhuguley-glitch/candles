@@ -50,6 +50,8 @@ check("Minute file written", fs.readdirSync(cfg.logDir).some(n => n.startsWith("
 const opens = csv("flags-open.csv"), sigs = csv("signals.csv");
 const open1 = opens.find(f => f.flag === "early" && f.prod === "TEST-USD");
 check("flags-open.csv has the flag at birth with bid/ask/spread", open1 && open1.bid && open1.ask && open1.spread_pct != null, open1 ? `spread ${open1.spread_pct}%` : "no row");
+check("flags-open.csv has the trade-rate counts at flag time", open1 && +open1.tr10 > 0 && +open1.tr30 >= +open1.tr10 && +open1.tr10_base > 0 && +open1.tr30_base > 0 && +open1.buy10_pct >= 70 && open1.tr10_prev !== "" && open1.tr30_prev !== "",
+  open1 ? `last 10 s ${open1.tr10} trades (before: ${open1.tr10_prev}, 5-min avg ${open1.tr10_base}), last 30 s ${open1.tr30} (before: ${open1.tr30_prev}, avg ${open1.tr30_base}), ${open1.buy10_pct}% buys` : "no row");
 const ent = sigs.filter(s => s.result === "entered" && s.lane === "early");
 check("signals.csv records the entry fill, delay and slippage", ent.length >= 1 && ent[0].entry_price && +ent[0].delay_s >= 2 && ent[0].slip_pct !== null && ent[0].trade_key, ent[0] ? `delay ${ent[0].delay_s}s slip ${ent[0].slip_pct}%` : "");
 const early3 = sigs.filter(s => s.flag === "early" && s.result === "entered" && s.prod === "TEST-USD").map(s => s.trade_key);

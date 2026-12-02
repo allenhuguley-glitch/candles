@@ -40,6 +40,24 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   fs.rmSync(dir, {recursive: true, force: true});
 }
 
+// ---- 2b. flags-open.csv gets the trade-rate columns; an older file with the 15-column header is upgraded in place
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-open-")), cfg = {logDir: dir, push: false}, f = path.join(dir, "flags-open.csv");
+  const V1 = "time_utc,prod,flag,price,move_pct,buy_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_building,live,bid,ask,spread_pct";
+  fs.writeFileSync(f, V1 + "\n2026-12-02T06:12:57Z,RITUAL-USD,early,0.09172,1.20,79,0.12,-0.69,,-0.167,-0.51,1,0.09045,0.09172,1.404\n");
+  const s = createStore(cfg, () => {});
+  s.appendOpen({prod: "FIGHT-USD", lvl: "conf", w: 1764700000000, p: 0.03, mv: 1.1, buy: 80, bl: 0.2, fl: 0.4, m5: 0.5, btc: {m5: 0.1, bl: 0.1}, live: true, bid: 0.0299, ask: 0.03,
+    rate: {n10: 14, p10: 6, b10: 5.25, n30: 31, p30: 20, b30: 15.5, buy10: 83.3}});
+  s.appendOpen({prod: "ZEC-USD", lvl: "early", w: 1764700100000, p: 800, mv: 0.9, buy: 75, bl: 0, fl: 0, m5: 0, btc: null, live: true, bid: 799.9, ask: 800});          // a flag with no rate data still writes a full-width row
+  const rows = fs.readFileSync(f, "utf8").trim().split("\n"), width = rows[0].split(",").length, h = rows[0].split(",");
+  check("Older flags-open.csv header is upgraded with the trade-rate columns", rows[0].endsWith(",tr10,tr10_prev,tr10_base,tr30,tr30_prev,tr30_base,buy10_pct") && rows[0].startsWith(V1 + ","), h.slice(-7).join(","));
+  check("Old and new rows all have the same number of columns", rows.length === 4 && rows.every(r => r.split(",").length === width), rows.map(r => r.split(",").length).join("/"));
+  const r1 = rows[2].split(","), col = n => r1[h.indexOf(n)];
+  check("Trade-rate values land in the right columns", col("tr10") === "14" && col("tr10_prev") === "6" && col("tr10_base") === "5.25" && col("tr30") === "31" && col("tr30_prev") === "20" && col("tr30_base") === "15.50" && col("buy10_pct") === "83.3", r1.slice(-7).join(","));
+  check("A flag without rate data leaves those cells empty", rows[3].split(",").slice(-7).every(x => x === ""));
+  fs.rmSync(dir, {recursive: true, force: true});
+}
+
 // ---- 3. start.command with a hand-edited config.json
 {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-sc-")), origin = path.join(root, "o.git"), a = path.join(root, "a"), b = path.join(root, "b");
