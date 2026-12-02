@@ -46,16 +46,24 @@ function build(store, cfg, extra) {
     const prods = [...new Set(rows0.map(r => r.prod))].sort();
     if (prods.length) { out.push("| Coin | Flags | 5 min | 15 min |", "|---|---|---|---|"); for (const p of prods) { const rows = rows0.filter(r => r.prod === p); out.push(`| ${p} | ${rows.length} | ${flagStats(rows, "chg_5m_pct", fee)} | ${flagStats(rows, "chg_15m_pct", fee)} |`); } out.push(""); }
   }
-  out.push("## Paper trader (pretend money, fees included)", "", "| Lane | Trades | Won | Net $ | Avg net % | Median net % | Target | Stop | Bearish | Time |", "|---|---|---|---|---|---|---|---|---|---|");
+  // The win share a lane needs just to break even, from its own average win and average loss (both after fees): loss / (win + loss).
+  const needsWin = (pct, usd) => {
+    const w = pct.filter((x, i) => usd[i] > 0), l = pct.filter((x, i) => !(usd[i] > 0));
+    if (!w.length) return "100%"; if (!l.length) return "0%";
+    const aw = w.reduce((a, b) => a + b, 0) / w.length, al = -l.reduce((a, b) => a + b, 0) / l.length;
+    return al > 0 ? Math.round(al / (aw + al) * 100) + "%" : "0%";
+  };
+  out.push("## Paper trader (pretend money, fees included)", "", "| Lane | Trades | Won | Needs to break even | Net $ | Avg net % | Median net % | Target | Stop | Bearish | Time |", "|---|---|---|---|---|---|---|---|---|---|---|");
   const laneIds = [...new Set(trades.map(r => r.lane))];
   for (const [title, rows0] of [["All time", trades], ["Last 24 hours", trades.filter(inDay)]]) {
-    out.push(`| **${title}** | | | | | | | | | |`);
+    out.push(`| **${title}** | | | | | | | | | | |`);
     for (const id of laneIds) {
       const rows = rows0.filter(r => r.lane === id); if (!rows.length) continue;
       const net = rows.map(r => n(r.net_usd)), pct = rows.map(r => n(r.net_pct)), by = k => rows.filter(r => r.reason === k).length;
-      out.push(`| ${id} | ${rows.length} | ${Math.round(net.filter(x => x > 0).length / rows.length * 100)}% | ${sgn(net.reduce((a, b) => a + b, 0))} | ${sgn(pct.reduce((a, b) => a + b, 0) / pct.length)} | ${sgn(median(pct))} | ${by("target")} | ${by("stop")} | ${by("bearish")} | ${by("time")} |`);
+      out.push(`| ${id} | ${rows.length} | ${Math.round(net.filter(x => x > 0).length / rows.length * 100)}% | ${needsWin(pct, net)} | ${sgn(net.reduce((a, b) => a + b, 0))} | ${sgn(pct.reduce((a, b) => a + b, 0) / pct.length)} | ${sgn(median(pct))} | ${by("target")} | ${by("stop")} | ${by("bearish")} | ${by("time")} |`);
     }
   }
+  out.push("", "Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.");
   const keys = new Set(trades.map(r => r.prod + "|" + r.entry_utc));
   out.push("", `${trades.length} lane rows are ${keys.size} distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.`);
   // what the filters blocked: flags a lane refused (signals.csv) joined to their outcome (flags.csv)

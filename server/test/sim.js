@@ -70,6 +70,7 @@ store.appendBeat({t: Date.now() / 1000, started: Date.now() / 1000 - 60, uptimeS
 const beat = csv("heartbeat.csv"); check("Heartbeat row written", beat.length === 1 && beat[0].trades_per_min === "BTC:400.0;TEST:12.0");
 const sm = summary.build(store, cfg); fs.writeFileSync(store.file("summary.md"), sm);
 check("Summary builds", sm.includes("Paper trader") && sm.includes("Early"));
+check("Summary shows the win share next to the share needed to break even", /\| Won \| Needs to break even \|/.test(sm) && /\| early \| \d+ \| \d+% \| \d+% \|/.test(sm), (sm.match(/\| early \| \d+ \| \d+% \| \d+% \|/) || ["no row"])[0]);
 check("Summary counts distinct trades and shows blocked vs bought", /distinct trades/.test(sm) && /blocked vs bought/.test(sm));
 console.log("\nLog folder:", cfg.logDir); console.log(fs.readFileSync(store.file("flags.csv"), "utf8").split("\n").slice(0, 3).join("\n"));
 process.exit(fails ? 1 : 0);

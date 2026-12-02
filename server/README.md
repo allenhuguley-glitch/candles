@@ -18,7 +18,7 @@ whether the other coins were just following Bitcoin.
 | `heartbeat.csv` | One row per push: uptime, reconnects, catch-ups, sleeps, open flags and trades, trades per minute per coin. Tells a quiet market from a dead feed |
 | `minute-YYYY-MM-DD.csv` | One row per coin per minute: open, high, low, close, trades, buy share, Fast and Building meters. A minute cut by a stop and start can appear twice |
 | `rules-history.csv` | One row each time the rules set in `server/rules.json` changes, or when a rule or paper setting number changed without a new set (the `change` column then says `WARNING_numbers_changed_without_new_set`). See "Rules versions" below |
-| `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h) |
+| `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h), with each lane's `Won` share next to `Needs to break even`, the win share it must reach to come out level after fees |
 
 The `logs` branch is **public** while the repo is public. The files contain only market data and pretend trades, no keys or personal data.
 To keep them private, make a second private repo and put its address in `repoUrl` (see Settings below).
