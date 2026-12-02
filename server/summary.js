@@ -1,0 +1,63 @@
+"use strict";
+/* Builds summary.md from flags.csv and paper-trades.csv: hit rates and results after fees, so we can judge whether any rule
+   beats the fees before anything real is considered. Rewritten before every push. */
+
+const fs = require("fs");
+const {median} = require("./engine");
+
+function readCsv(file) {
+  let txt; try { txt = fs.readFileSync(file, "utf8"); } catch (e) { return []; }
+  const lines = txt.split("\n").filter(Boolean), head = lines.shift();
+  if (!head) return [];
+  const cols = head.split(",");
+  return lines.map(l => { const v = l.split(","), o = {}; cols.forEach((c, i) => { o[c] = v[i] === "" || v[i] === undefined ? null : v[i]; }); return o; });
+}
+const n = x => (x == null ? null : +x);
+const sgn = x => (x >= 0 ? "+" : "") + x.toFixed(2);
+
+function flagStats(rows, col, fee) {
+  const v = rows.map(r => n(r[col])).filter(x => x != null && !Number.isNaN(x));
+  if (!v.length) return "n/a";
+  const up = v.filter(x => x > 0).length, net = v.map(x => x - fee);
+  return `${v.length} · ${Math.round(up / v.length * 100)}% up · med ${sgn(median(v))}% · ${Math.round(net.filter(x => x > 0).length / v.length * 100)}% net+ · med net ${sgn(median(net))}%`;
+}
+
+function build(store, cfg, extra) {
+  const fee = cfg.fees.taker + cfg.fees.maker;
+  const flags = readCsv(store.file("flags.csv")), trades = readCsv(store.file("paper-trades.csv"));
+  const now = Date.now(), dayAgo = now - 864e5;
+  const inDay = r => Date.parse(r.time_utc || r.exit_utc) >= dayAgo;
+  const bear = r => n(r.building) != null && n(r.building) <= -0.3;
+  const btcBear = r => n(r.btc_building) != null && n(r.btc_building) <= -0.3;
+  const out = [];
+  out.push("# Coin Candles log summary", "", `Updated ${new Date(now).toISOString().replace(/\.\d+Z$/, "Z")} (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = ${fee.toFixed(2)}%.`,
+    `Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.`, "");
+  if (extra) out.push(extra, "");
+  const groups = [
+    ["All flags", () => true], ["Early", r => r.flag === "early"], ["Confirmed", r => r.flag === "conf"],
+    ["Early, Building not bearish", r => r.flag === "early" && !bear(r)], ["Early, Building bearish", r => r.flag === "early" && bear(r)],
+    ["Confirmed, Building not bearish", r => r.flag === "conf" && !bear(r)], ["Confirmed, Building bearish", r => r.flag === "conf" && bear(r)],
+    ["Flags while Bitcoin Building not bearish", r => n(r.btc_building) != null && !btcBear(r)], ["Flags while Bitcoin Building bearish", btcBear],
+  ];
+  for (const [title, rows0] of [["All time", flags], ["Last 24 hours", flags.filter(inDay)]]) {
+    out.push(`## Flags: ${title}`, "", `${rows0.length} flags logged.`, "", "| Group | After 1 min | After 5 min | After 15 min |", "|---|---|---|---|");
+    for (const [g, f] of groups) { const rows = rows0.filter(f); if (rows.length) out.push(`| ${g} (${rows.length}) | ${flagStats(rows, "chg_1m_pct", fee)} | ${flagStats(rows, "chg_5m_pct", fee)} | ${flagStats(rows, "chg_15m_pct", fee)} |`); }
+    out.push("");
+    const prods = [...new Set(rows0.map(r => r.prod))].sort();
+    if (prods.length) { out.push("| Coin | Flags | 5 min | 15 min |", "|---|---|---|---|"); for (const p of prods) { const rows = rows0.filter(r => r.prod === p); out.push(`| ${p} | ${rows.length} | ${flagStats(rows, "chg_5m_pct", fee)} | ${flagStats(rows, "chg_15m_pct", fee)} |`); } out.push(""); }
+  }
+  out.push("## Paper trader (pretend money, fees included)", "", "| Lane | Trades | Won | Net $ | Avg net % | Median net % | Target | Stop | Bearish | Time |", "|---|---|---|---|---|---|---|---|---|---|");
+  const laneIds = [...new Set(trades.map(r => r.lane))];
+  for (const [title, rows0] of [["All time", trades], ["Last 24 hours", trades.filter(inDay)]]) {
+    out.push(`| **${title}** | | | | | | | | | |`);
+    for (const id of laneIds) {
+      const rows = rows0.filter(r => r.lane === id); if (!rows.length) continue;
+      const net = rows.map(r => n(r.net_usd)), pct = rows.map(r => n(r.net_pct)), by = k => rows.filter(r => r.reason === k).length;
+      out.push(`| ${id} | ${rows.length} | ${Math.round(net.filter(x => x > 0).length / rows.length * 100)}% | ${sgn(net.reduce((a, b) => a + b, 0))} | ${sgn(pct.reduce((a, b) => a + b, 0) / pct.length)} | ${sgn(median(pct))} | ${by("target")} | ${by("stop")} | ${by("bearish")} | ${by("time")} |`);
+    }
+  }
+  out.push("", "Lanes: early / conf buy on that flag; -b adds \"Building not bearish\"; -bb adds \"Bitcoin Building not bearish\" too; control buys on a timer with no signal (what luck alone earns).", "");
+  return out.join("\n");
+}
+
+module.exports = {build, readCsv};
