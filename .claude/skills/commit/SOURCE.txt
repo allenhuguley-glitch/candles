@@ -1,0 +1,2 @@
+Source: https://github.com/mustafakbaser/claude-commit-skill at commit 14c0f70 (v2.0.0), MIT. Copied unmodified.
+Local rule: do not use --push or --yes; this repo pushes only on the owner explicit go-ahead.
