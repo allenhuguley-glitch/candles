@@ -4,6 +4,8 @@
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
 const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const meanWithoutTop = (a, k = 3) => a.length > k ? mean([...a].sort((x, y) => x - y).slice(0, a.length - k)) : NaN;
+/* drop the best max(minK, ceil(frac*n)) values: the same SHARE of winners from a small bucket and from the whole set (dropping 3 from 100 and 3 from 1,700 is not a fair comparison) */
+const meanTrimmed = (a, frac = 0.03, minK = 3) => { const k = Math.max(minK, Math.ceil(frac * a.length)); return a.length > k ? mean([...a].sort((x, y) => x - y).slice(0, a.length - k)) : NaN; };
 const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const dayOf = t => new Date(t).toISOString().slice(0, 10);
 /* 95% interval of mean(rows with inSet) - mean(all rows), resampling days with replacement. rows: [{t (ms), v}]; inSet: row -> bool. Without inSet: interval of the plain mean. */
@@ -20,4 +22,4 @@ function dayBootstrap(rows, inSet, iters = 1000, seed = 1) {
   if (out.length < iters / 2) return null; out.sort((a, b) => a - b);
   return {lo: out[Math.floor(out.length * 0.025)], hi: out[Math.floor(out.length * 0.975)]};
 }
-module.exports = {mean, median, meanWithoutTop, dayBootstrap, dayOf};
+module.exports = {mean, median, meanWithoutTop, meanTrimmed, dayBootstrap, dayOf};

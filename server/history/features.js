@@ -16,7 +16,7 @@ const at = (p, i, back = 30) => { const a = C[p]; for (let k = 0; k <= back && i
 const pctBack = (p, i, n, px) => { const b = at(p, i - n); return b === b ? (px / b - 1) * 100 : NaN; };
 const med = a => { const s = a.filter(x => x === x).sort((x, y) => x - y); return s.length ? s[s.length >> 1] : NaN; };
 const flags = read("flags.csv").filter(r => r.flag === "early" || r.flag === "conf").map(r => ({t: Date.parse(r.time_utc), r})).sort((a, b) => a.t - b.t), last = {}, rows = [], coins = Object.keys(bars);
-const cols = ["time_utc", "prod", "conf", "move_pct", "buy_pct", "building", "fast", "r5", "r15", "r60", "r240", "pos240", "from_hi240", "gain_from_low60", "vol_ratio", "buy_pct_15m", "range15", "up_others", "down_others", "n_others", "hour", "dow", "y_5m", "y_15m", "y_60m", "y_240m", "y_hi15", "y_lo15"];
+const cols = ["time_utc", "prod", "conf", "move_pct", "buy_pct", "building", "fast", "r5", "r15", "r60", "r240", "pos240", "from_hi240", "gain_from_low60", "vol_ratio", "buy_pct_15m", "range15", "up_others", "down_others", "n_others", "hour", "dow", "dhi_prior", "cov_ok", "y_5m", "y_15m", "y_60m", "y_240m", "y_hi15", "y_lo15"];
 for (const {t, r} of flags) {
   if (last[r.prod] && t - last[r.prod] < 9e5) continue; last[r.prod] = t; const p = r.prod; if (!C[p]) continue;
   const i = Math.floor(t / 60000) - lo, px = +r.price; if (!(px > 0) || i < 240 || i + 241 > N) continue;
@@ -25,11 +25,14 @@ for (const {t, r} of flags) {
   const tr15 = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += T[p][i - k] || 0; return s; }, base = []; for (let k = 15; k < 240; k += 15) base.push(tr15(k, k + 15));
   let bs = 0, bn = 0; for (let k = 0; k < 15; k++) { const b = B[p][i - k], tt = T[p][i - k]; if (b === b && tt) { bs += b * tt; bn += tt; } }
   let h15 = -Infinity, l15 = Infinity; for (let k = 1; k <= 15; k++) { const h = H[p][i + k], l = L[p][i + k]; if (h === h && h > h15) h15 = h; if (l === l && l < l15) l15 = l; }
+  // the 4h window strictly before the flag minute, as replay/meter4h.js measures it: distance of the last close below that window's high, and whether the window is nearly complete
+  let ph = -Infinity, pc = NaN, cnt = 0, lastI = -1; for (let k = 1; k <= 240; k++) { const h = H[p][i - k]; if (h === h) { cnt++; if (h > ph) ph = h; if (lastI < 0) { lastI = k; pc = C[p][i - k]; } } }
+  const covOk = cnt >= 120 && lastI >= 1 && lastI <= 3 && ph > -Infinity && C[p][i - 240] === C[p][i - 240] ? 1 : (cnt >= 120 && lastI >= 1 && lastI <= 3 ? 1 : 0);
   let up = 0, dn = 0, n = 0; for (const q of coins) if (q !== p) { const c0 = at(q, i), c30 = at(q, i - 30); if (c0 === c0 && c30 === c30) { n++; const g = (c0 / c30 - 1) * 100; if (g >= 1) up++; else if (g <= -1) dn++; } }
   const y = k => { const f = at(p, i + k, 10); return f === f ? (f / px - 1) * 100 : NaN; }, d = new Date(t), f = v => (v === v && isFinite(v) ? +v.toFixed(4) : "");
   rows.push([d.toISOString().replace(".000", ""), p, r.flag === "conf" ? 1 : 0, r.move_pct, r.buy_pct, r.building, r.fast, f(pctBack(p, i, 5, px)), f(pctBack(p, i, 15, px)), f(pctBack(p, i, 60, px)), f(pctBack(p, i, 240, px)),
     f((px - l4) / (h4 - l4 || 1)), f((px / h4 - 1) * 100), f((px / l60 - 1) * 100), f(tr15(0, 15) / (med(base) || NaN)), f(bn ? bs / bn : NaN), f(h15 > -Infinity ? (h15 / l15 - 1) * 100 : NaN),
-    up, dn, n, d.getUTCHours(), d.getUTCDay(), f(y(5)), f(y(15)), f(y(60)), f(y(240)), f(h15 > -Infinity ? (h15 / px - 1) * 100 : NaN), f(l15 < Infinity ? (l15 / px - 1) * 100 : NaN)].join(","));
+    up, dn, n, d.getUTCHours(), d.getUTCDay(), f(ph > -Infinity && pc === pc ? (ph / pc - 1) * 100 : NaN), covOk, f(y(5)), f(y(15)), f(y(60)), f(y(240)), f(h15 > -Infinity ? (h15 / px - 1) * 100 : NaN), f(l15 < Infinity ? (l15 / px - 1) * 100 : NaN)].join(","));
 }
 fs.writeFileSync(out, [cols.join(",")].concat(rows).join("\n") + "\n");
 console.log(`${rows.length} episodes, ${coins.length} coins -> ${out}`);
