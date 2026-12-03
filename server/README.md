@@ -88,6 +88,7 @@ node server/history/compare.js ~/candles-history/out-RITUAL-USD <live logs folde
 - It never touches the live logs; the cache and output folders are yours to delete.
 - Limits: no historical bid/ask (spread columns stay blank, so results are before spread), Bitcoin is not replayed (the `btc_*` columns stay blank; the flag rule does not use Bitcoin), and no paper trades.
 - `compare.js` is the fidelity check: it matches the live flags against the replay's for the period both cover. On 2026-12-02/03 for RITUAL, 98% of live flags were found, with identical flag prices and 15-minute outcomes. Rerun it for each new coin before trusting its history.
+- `history/merge.js <into> <backfill folders...>` combines several coins' backfills into one logs-style folder for the replays. Every idea tested goes in `history/LEDGER.md` with its verdict.
 - History is for finding and ruling out ideas fast. Spread, fills and the forward test still come only from the live log.
 
 ## Rules versions

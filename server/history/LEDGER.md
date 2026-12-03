@@ -1,0 +1,24 @@
+# Findings ledger
+
+One row per idea tested. Nothing here is a rule: an idea needs the adoption rule in `CLAUDE.md` (30+ independent episodes, +0.5 pts mean net in both time halves, 2+ coins or days, beats control, no category down 5+ pts), then a live shadow lane, before it changes anything.
+
+All figures are net after the 1.4% round-trip fee and **before spread** (history has no bid/ask). "Episode" = first flag of a coin per 15 minutes. Mean is outlier-fragile, so each row also gives the median and, where it mattered, the mean without the top 3.
+
+Stages: **H** = tested on replayed history · **L** = live log only · **S** = live shadow lane (none yet).
+
+| Date | Idea | Data | Episodes | Mean net / median | Halves (pts vs all) | Coins | Control | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| 12-03 | **Baseline: the flag rule as is** | H: RITUAL 38 d, FIGHT 102 d | 495 + 572 | RITUAL −1.00% / −1.96%; FIGHT −1.29% / −1.52% (27-29% win) | n/a | 2 | n/a | **Loses after fees**, on essentially every day (RITUAL was positive on 12-02 and 11-03 only) |
+| 12-03 | DUMP bounce, drop ≥ 2% (buy the dump) | H: RITUAL, FIGHT | 102 (RITUAL), 24 (FIGHT) | RITUAL +1.04% / −0.5%; FIGHT −0.67% / | +0.60 then +4.29 (RITUAL) | 2 | RITUAL no-flag 15-min mean +0.29% | **Rejected**: 24 of RITUAL's 102 are one day (12-02); without it net ≈ −0.9%; FIGHT does not replicate; spread (~1.7% on RITUAL) not even subtracted |
+| 12-03 | Run age / run gain filters | H: RITUAL + FIGHT | 1,067 | all-episode mean −1.16% | every bucket within ±0.4 pts in both halves | 2 | n/a | **No effect** over 100 days. The live-log "late run is worse" lead was noise |
+| 12-03 | 4h bullish as a skip filter | H | 181 | | live: −4.4 / −2.4; history: +0.21 / +1.33 | 2 | n/a | **Rejected**: sign flipped between the 2-day log and 100 days |
+| 12-03 | Flag within 0.5% of its 4h high | H | 42 | +1.44% / −1.56% (33% win) | −0.14 then +3.01 | 2 | no-flag RITUAL 0.01%, FIGHT −1.50% | **Rejected**: one +87% episode (and +34%, +13%) carry the mean; without the top 3 the mean is −1.89%; FIGHT −0.93% |
+| 12-03 | 4h bearish (net selling) | H | 84 (29 days) | | +0.35 / +0.70 | 2 | not yet | **Watch**: right sign in both halves but under +0.5 in one; needs more coins |
+| 12-03 | Spread under 0.5% | L only (spread is live-only) | 63 | −0.50% / −1.48% (28% win) | +2.95 / +1.06 | 6 | RITUAL flags beat control, FIGHT and BILL do not | **Not an edge**: RITUAL only; the rest equal their own no-flag baseline |
+| 12-03 | Breadth (other coins moving), surge | H: only 2 coins of minute data | 0 | | | | | **Not testable yet**: needs minute data for many coins (next: 1-minute candles for the logged coins) |
+| 12-03 | Time of day / session | H | 1,067 | hourly means −2.9% to +1.6% on 33-59 episodes | | 2 | n/a | **Noise** (no hour or session stands apart) |
+
+## Notes
+- The first two live days were RITUAL's best days. History puts the baseline at about −1.0% to −1.3% per episode before spread, and no filter tried so far lifts any group clear of zero over 100 days.
+- Adoption statistics use means. One outlier produced a "meets the numbers" result for the 4h-high idea. Median and trimmed mean should sit next to the mean in `progress.js` before it is trusted again.
+- Regenerate: `node server/history/backfill.js COIN-USD`, `node server/history/merge.js <into> <backfill folders>`, then the replays in `server/replay/` on the merged folder.
