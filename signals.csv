@@ -3020,3 +3020,15 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-03T16:26:14Z,FIGHT-USD,early,early,early,blocked,no_cash,0.01995,0.44,0.31,,,,,,,,,r1
 2026-12-03T16:26:14Z,FIGHT-USD,early,early-b,early,entered,,0.01995,0.44,0.31,2026-12-03T16:26:18Z,0.02003,0.01994,0.02003,0.451,3.8,0.401,FIGHT-USD|2026-12-03T16:26:18Z,r1
 2026-12-03T16:26:14Z,FIGHT-USD,early,early-bb,early,entered,,0.01995,0.44,0.31,2026-12-03T16:26:18Z,0.02003,0.01994,0.02003,0.451,3.8,0.401,FIGHT-USD|2026-12-03T16:26:18Z,r1
+2026-12-03T16:30:46Z,FIGHT-USD,early,early,early,blocked,no_cash,0.01962,-0.91,-0.14,,,,,,,,,r1
+2026-12-03T16:30:46Z,FIGHT-USD,early,early-b,early,blocked,building_bearish,0.01962,-0.91,-0.14,,,,,,,,,r1
+2026-12-03T16:30:46Z,FIGHT-USD,early,early-bb,early,blocked,building_bearish,0.01962,-0.91,-0.14,,,,,,,,,r1
+2026-12-03T16:34:23Z,FIGHT-USD,early,early,early,blocked,no_cash,0.02016,0.63,-0.27,,,,,,,,,r1
+2026-12-03T16:34:23Z,FIGHT-USD,early,early-b,early,entered,,0.02016,0.63,-0.27,2026-12-03T16:34:26Z,0.02056,0.02046,0.02056,0.489,2.8,1.984,FIGHT-USD|2026-12-03T16:34:26Z,r1
+2026-12-03T16:34:23Z,FIGHT-USD,early,early-bb,early,entered,,0.02016,0.63,-0.27,2026-12-03T16:34:26Z,0.02056,0.02046,0.02056,0.489,2.8,1.984,FIGHT-USD|2026-12-03T16:34:26Z,r1
+2026-12-03T16:34:57Z,RITUAL-USD,early,early,early,blocked,no_cash,0.20467,1.00,-0.60,,,,,,,,,r1
+2026-12-03T16:34:57Z,RITUAL-USD,early,early-bb,early,blocked,btc_bearish,0.20467,1.00,-0.60,,,,,,,,,r1
+2026-12-03T16:34:57Z,RITUAL-USD,conf,conf-bb,conf,blocked,btc_bearish,0.20467,1.00,-0.60,,,,,,,,,r1
+2026-12-03T16:34:57Z,RITUAL-USD,early,early-b,early,entered,,0.20467,1.00,-0.60,2026-12-03T16:34:59Z,0.20157,0.20057,0.20157,0.499,2.0,-1.515,RITUAL-USD|2026-12-03T16:34:59Z,r1
+2026-12-03T16:34:57Z,RITUAL-USD,conf,conf,conf,entered,,0.20467,1.00,-0.60,2026-12-03T16:34:59Z,0.20157,0.20057,0.20157,0.499,2.0,-1.515,RITUAL-USD|2026-12-03T16:34:59Z,r1
+2026-12-03T16:34:57Z,RITUAL-USD,conf,conf-b,conf,entered,,0.20467,1.00,-0.60,2026-12-03T16:34:59Z,0.20157,0.20057,0.20157,0.499,2.0,-1.515,RITUAL-USD|2026-12-03T16:34:59Z,r1
