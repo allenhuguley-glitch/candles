@@ -85,5 +85,14 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   check("features: no feature column depends on bars after the flag", bad.length === 0, bad.join(","));
   check("features: outcome columns do change (the test would catch a leak)", a.h.map((c, i) => [c, i]).filter(([c]) => /^y_/.test(c)).some(([, i]) => a.r[i] !== b.r[i]));
 }
+// ---- luck.js: flags that fire 5 minutes before every +6% step must beat random entries; the statistic is deterministic (seeded)
+{
+  const dir = mk(), X = "X-USD", rows = [HDR], fl = ["time_utc,prod,flag,price"];
+  for (let m = 0; m < 1200; m++) { const k = m % 20, c = k >= 10 ? 106 : 100; rows.push(bar(m, X, c)); if (k === 9 && m > 30) fl.push(`${iso(m, 5)},${X},conf,100`); }
+  fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n"); fs.writeFileSync(path.join(dir, "flags.csv"), fl.join("\n") + "\n");
+  const out = run("luck.js", dir, "--hold", "5", "--sims", "300", "--trials", "10"), l = (out.split("\n").find(x => /^\s+5 min/.test(x)) || "").trim().split(/\s+/);
+  check("luck: well-timed flags: edge above +3 pts, p under 0.01, beyond luck", +l[6] > 3 && /^<0\.001|^0\.00/.test(l[7]) && /beyond luck/.test(out), l.join(" "));
+  fs.rmSync(dir, {recursive: true, force: true});
+}
 console.log(pass ? "PASS  replay fixtures: runlen legs, run age/gain buckets, dedup; breadth counts, surge, windows" : "FAIL  replays");
 process.exit(pass ? 0 : 1);

@@ -35,4 +35,4 @@ function expectancy(rows) {
   return {n: v.length, win: p, avgWin: aw, avgLoss: al, payoff, expectancy: mean(v), profitFactor: gl > 0 ? gw / gl : Infinity, breakEvenWin: aw + al > 0 ? al / (aw + al) : NaN,
     kelly: isFinite(payoff) && payoff > 0 ? Math.max(0, p - (1 - p) / payoff) : NaN, days50: d50, winDays: pos.length, days: day.size};
 }
-module.exports = {expectancy, mean, median, meanWithoutTop, meanTrimmed, dayBootstrap, dayOf};
+module.exports = {rng, expectancy, mean, median, meanWithoutTop, meanTrimmed, dayBootstrap, dayOf};
