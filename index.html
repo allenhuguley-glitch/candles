@@ -285,7 +285,6 @@ nav button.on{color:var(--accent)}
   <button data-tab="charts" class="on"><span>📈</span>Charts</button>
   <button data-tab="log"><span>🧾</span>Ticker</button>
   <button data-tab="meters"><span>🧭</span>Meters</button>
-  <button data-tab="slow"><span>⏳</span>Slow</button>
   <button data-tab="flags"><span>🚩</span>Flags</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
@@ -355,8 +354,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.7.1", APP_DATE = "2026-12-03";
-const APP_NOTES = ["2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
+const APP_VERSION = "2.7.2", APP_DATE = "2026-12-03";
+const APP_NOTES = ["2.7.2: The Slow tab (5 min / 15 min / 1 hour meters) is hidden from the bottom bar. Its code is still in the app, so nothing else changes; the Building meter on the Meters tab and the logs are untouched.",
+                  "2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
                    "2.7.0: DUMP flag with vibration. A quick, heavy sell-off (the mirror of a pump: last 8 trades at least 70% sells within 20 s, price down at least 0.7x the coin's usual jump scale and at least 0.7%, plus heavy volume) shows a red DUMP badge on the coin chip and the Meters page and vibrates the phone (Settings: Vibrate on DUMP). Android Chrome only: iPhone Safari does not allow web pages to vibrate, so there it is the red badge only. Not saved to the flag log, only live trades trigger it",
   "2.6.0: New Flags tab, a flag and outcome log. Every Early and Confirmed flag is saved on this device with its price, buy share and the Building lean, then the price 1, 5 and 15 minutes later and the best and worst price inside 15 minutes. A summary shows how often flags were followed by a higher price, and how often they were still ahead after fees, split by Early, Confirmed and by whether Building was bearish. Copy CSV and Clear log buttons. Flags the page missed are completed from the 10-minute backfill; nothing is logged while the page is closed",
   "2.5.2: Pump flags are bigger, show their age, and turn grey with a STALE label once they are 90 s old or Building has turned bearish (-0.30 or lower) and easier to read: on the Meters tab the flag name and move (e.g. EARLY ▲ +1.13%) are large, with buy share and age underneath; the ▲ EARLY / ▲ PUMP tag on the ticker chips is larger too and now shows the flag's own move (the percentage under the price is the chart-window change, a different number)",
