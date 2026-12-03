@@ -19,7 +19,7 @@ const read = f => { try { const l = fs.readFileSync(path.join(dir, f), "utf8").t
 const px = {};
 for (const f of fs.readdirSync(dir).filter(n => /^minute-\d{4}-\d{2}-\d{2}\.csv$/.test(n)).sort())
   for (const r of read(f)) { const m = Math.floor(Date.parse(r.time_utc) / 60000); if (m === m && +r.close > 0) (px[r.prod] = px[r.prod] || {})[m] = {o: +r.open, c: +r.close, n: +r.trades || 0}; }
-const coins = Object.keys(px);
+const coins = Object.keys(px), NEED = Math.min(8, Math.max(2, Math.ceil((coins.length - 1) * 0.7)));      // most of the other coins; fewer configured coins still work
 const priceAt = (p, m, back) => { for (let k = 0; k <= 2; k++) { const v = px[p][back ? m - k : m + k]; if (v) return back ? v.c : v.o; } return null; };   // nearest minute within 2
 
 // change of coin p over [m-LOOK, m] in %
@@ -27,7 +27,7 @@ function chg(p, m) { const a = priceAt(p, m - LOOK, false), b = priceAt(p, m, tr
 function breadth(prod, t) {
   const m = Math.floor(t / 60000); let up = 0, down = 0, n = 0;
   for (const p of coins) { if (p === prod) continue; const c = chg(p, m); if (c == null) continue; n++; if (c >= MOVE) up++; else if (c <= -MOVE) down++; }
-  return n >= 8 ? {up, down, n} : null;                          // need most of the coins to have data
+  return n >= NEED ? {up, down, n} : null;                          // need most of the coins to have data
 }
 
 // surge = trades in the 30 minutes before the flag / this coin's median 30-minute trades over the 6 hours before that (needs 6+ half-hours of data)
@@ -86,7 +86,7 @@ progress("breadth and surge (net after fee)", eps, [["0-1 other coins up", r => 
 const all = coins.flatMap(p => Object.keys(px[p]).map(Number)); let lo = Infinity, hi = -Infinity; for (const x of all) { if (x < lo) lo = x; if (x > hi) hi = x; } const wins = [];
 for (let m = lo + LOOK; m <= hi; m += 5) { let up = 0, down = 0, n = 0; const mv = {};
   for (const p of coins) { const c = chg(p, m); if (c == null) continue; n++; mv[p] = c; if (c >= MOVE) up++; else if (c <= -MOVE) down++; }
-  if (n >= 8) wins.push({m, up, down, n, mv}); }
+  if (n >= NEED) wins.push({m, up, down, n, mv}); }
 wins.sort((a, b) => Math.max(b.up, b.down) - Math.max(a.up, a.down) || (b.up + b.down) - (a.up + a.down));
 const picked = []; console.log(`\nWINDOWS WITH MANY COINS MOVING TOGETHER (${LOOK} min ending at the time shown, UTC)`);
 for (const w of wins) { if (picked.some(x => Math.abs(x - w.m) < 20)) continue; picked.push(w.m); if (picked.length > 6 || Math.max(w.up, w.down) < 3) break;

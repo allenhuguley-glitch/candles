@@ -38,7 +38,9 @@ function createEngine(hooks = {}) {
     const h = st.hist, old = h.find(x => x.t >= now - H.moveS), last = h[h.length - 1];
     if (old && last && last.t - old.t >= H.minSpan) parts.push(Math.max(-1, Math.min(1, (last.p / old.p - 1) * 100 / (MOVE_PCT * 3 * Math.sqrt(H.moveS / 60)))));
     if (!parts.length) return null;
-    const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = st.lean[H.k], dt = m ? now - m.t : 0;
+    const raw = parts.reduce((x, y) => x + y, 0) / parts.length, m = st.lean[H.k];
+    if (m && now < m.t) return m.v;                                      // a buffered live trade older than the last catch-up tick: a negative step would push the average away from the reading
+    const dt = m ? now - m.t : 0;
     st.lean[H.k] = {v: m ? m.v + (raw - m.v) * (1 - Math.exp(-dt / H.tau)) : raw, t: now};
     return st.lean[H.k].v;
   }

@@ -271,6 +271,7 @@ function createStore(cfg, log) {
       let p = await git(dir, ["push", "origin", branch], {timeout: 120000});
       if (!p.ok) {                                         // someone else pushed (or a network blip): merge theirs, push again
         const f = await git(dir, [...ident, "pull", "--no-edit", "--no-rebase", "origin", branch], {timeout: 120000});
+        if (!f.ok) await git(dir, ["merge", "--abort"]);                // a conflicted merge must not wedge every later push
         p = f.ok ? await git(dir, ["push", "origin", branch], {timeout: 120000}) : f;
       }
       dirtyFiles = false;

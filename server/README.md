@@ -1,6 +1,6 @@
 # Coin Candles logger and paper trader (for your Mac)
 
-A small program that runs on your Mac while you want it to. It watches **BTC, ETC, FIGHT, ADA, HYPE and VVV** on Coinbase, finds pump flags with the
+A small program that runs on your Mac while you want it to. It watches the coins in `config.json` (BTC, ETH, FIGHT, ADA, HYPE, VVV, RITUAL, SOL and XRP at the moment) on Coinbase, finds pump flags with the
 same rules as the app, and saves them to the `logs` branch of this GitHub repo along with what the price did 1, 5 and 15 minutes afterwards.
 It also runs a **paper trader** (pretend money). It uses **no Coinbase keys and cannot place real orders.**
 
@@ -19,7 +19,8 @@ whether the other coins were just following Bitcoin.
 | `missed-moves.csv` | Every move of at least 2% inside 5 minutes (up or down, one per coin per direction per 15 minutes, coins with at least 20 trades in the window), flagged or not: price, move, start price and `since_s`, trades, spread, Building, Fast, Bitcoin context and 1/5/15-minute outcomes. `flag` is what the flag rule did around it (early, conf, near-early, near-conf, or `none` = missed) and `flag_s` the seconds from the 2% point (negative = before). Never traded; for finding what the flags miss |
 | `dumps.csv` | The app's DUMP flag: a quick, heavy sell-off (last 8 trades within 20 s at least 70% sells by size, price down at least 0.7%, heavy volume; one per coin per minute). Log only, never traded. One row per DUMP with the drop, the sell share, where price sat in its last 5 minutes (`off_5m_high_pct`, `off_5m_low_pct`), the meters, Bitcoin, the spread and the 1/5/15-minute outcomes. `chg_*` is the change from the flag price, so a drop that keeps going is negative |
 | `heartbeat.csv` | One row per push: uptime, reconnects, catch-ups, sleeps, open flags and trades, trades per minute per coin. Tells a quiet market from a dead feed |
-| `minute-YYYY-MM-DD.csv` | One row per coin per minute: open, high, low, close, trades, buy share, Fast and Building meters. A minute cut by a stop and start can appear twice |
+| `minute-YYYY-MM-DD.csv` | One row per coin per minute: open, high, low, close, trades, buy share, Fast and Building meters. A minute cut by a stop and start is merged into one row |
+| `spreads-YYYY-MM-DD.csv` | One row per coin per minute: average and widest bid-ask spread, last bid and ask |
 | `rules-history.csv` | One row each time the rules set in `server/rules.json` changes, or when a rule or paper setting number changed without a new set (the `change` column then says `WARNING_numbers_changed_without_new_set`). See "Rules versions" below |
 | `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h), with each lane's `Won` share next to `Needs to break even`, the win share it must reach to come out level after fees |
 

@@ -35,7 +35,7 @@ function meter(prod, T) {
   return {flow, slope: z, m4h: (flow + z) / 2, pos: (c - lo) / (hi - lo), dhi: (hi / c - 1) * 100};
 }
 
-const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+const mean = a => { a = a.filter(Number.isFinite); return a.reduce((x, y) => x + y, 0) / a.length; };
 function table(title, rows, buckets) {
   console.log("\n" + title);
   console.log("  bucket".padEnd(26) + "n".padStart(4) + "  mean net15  win%  mean net5");
