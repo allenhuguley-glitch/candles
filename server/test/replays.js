@@ -65,5 +65,19 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   check("hold: price 100 -> 103 within 5 min, fee 1.4: net +1.60", /^hold 5 min 1 1 \+1\.60 \+1\.60/.test(l5), l5);
   fs.rmSync(dir, {recursive: true, force: true});
 }
+// ---- features.js: no feature column may change when only the bars AFTER the flag change (a "range15" built from the next 15 minutes once leaked the future)
+{
+  const build = perturb => { const dir = mk(), rows = [HDR]; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const k of ["X", "Y", "Z"]) { let px = 100; for (let m = 0; m < 600; m++) { px *= 1 + (rnd() - 0.5) * 0.01; const c = m > 300 && perturb ? px * (1 + (k === "X" ? 0.2 : 0.1) * Math.sin(m)) : px; rows.push(`${iso(m)},${k}-USD,${c},${c * 1.002},${c * 0.998},${c},${5 + Math.floor(rnd() * 20)},${40 + Math.floor(rnd() * 20)},0,0`); } }
+    fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
+    fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price,move_pct,buy_pct,building,fast", `${iso(300, 20)},X-USD,conf,100,1,80,0.5,0.5`].join("\n") + "\n");
+    const o = path.join(dir, "f.csv"); execFileSync("node", [path.join(__dirname, "..", "history", "features.js"), dir, "--out", o], {encoding: "utf8"});
+    const l = fs.readFileSync(o, "utf8").trim().split("\n"); fs.rmSync(dir, {recursive: true, force: true}); return {h: l[0].split(","), r: (l[1] || "").split(",")}; };
+  const a = build(false), b = build(true), feat = a.h.map((c, i) => [c, i]).filter(([c]) => !/^y_/.test(c));
+  check("features: one episode built", a.r.length === a.h.length && b.r.length === b.h.length);
+  const bad = feat.filter(([c, i]) => a.r[i] !== b.r[i]).map(([c]) => c);
+  check("features: no feature column depends on bars after the flag", bad.length === 0, bad.join(","));
+  check("features: outcome columns do change (the test would catch a leak)", a.h.map((c, i) => [c, i]).filter(([c]) => /^y_/.test(c)).some(([, i]) => a.r[i] !== b.r[i]));
+}
 console.log(pass ? "PASS  replay fixtures: runlen legs, run age/gain buckets, dedup; breadth counts, surge, windows" : "FAIL  replays");
 process.exit(pass ? 0 : 1);

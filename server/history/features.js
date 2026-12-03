@@ -24,6 +24,8 @@ for (const {t, r} of flags) {
   if (h4 === -Infinity) continue;
   const tr15 = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += T[p][i - k] || 0; return s; }, base = []; for (let k = 15; k < 240; k += 15) base.push(tr15(k, k + 15));
   let bs = 0, bn = 0; for (let k = 0; k < 15; k++) { const b = B[p][i - k], tt = T[p][i - k]; if (b === b && tt) { bs += b * tt; bn += tt; } }
+  let ph15 = -Infinity, pl15 = Infinity; for (let k = 0; k < 15; k++) { const h = H[p][i - k], l = L[p][i - k]; if (h === h) { if (h > ph15) ph15 = h; if (l < pl15) pl15 = l; } }
+  const pr15 = ph15 > -Infinity ? (ph15 / pl15 - 1) * 100 : NaN;     // range of the 15 minutes BEFORE the flag (never use bars after it in a feature column)
   let h15 = -Infinity, l15 = Infinity; for (let k = 1; k <= 15; k++) { const h = H[p][i + k], l = L[p][i + k]; if (h === h && h > h15) h15 = h; if (l === l && l < l15) l15 = l; }
   // the 4h window strictly before the flag minute, as replay/meter4h.js measures it: distance of the last close below that window's high, and whether the window is nearly complete
   let ph = -Infinity, pc = NaN, cnt = 0, lastI = -1; for (let k = 1; k <= 240; k++) { const h = H[p][i - k]; if (h === h) { cnt++; if (h > ph) ph = h; if (lastI < 0) { lastI = k; pc = C[p][i - k]; } } }
@@ -31,7 +33,7 @@ for (const {t, r} of flags) {
   let up = 0, dn = 0, n = 0; for (const q of coins) if (q !== p) { const c0 = at(q, i), c30 = at(q, i - 30); if (c0 === c0 && c30 === c30) { n++; const g = (c0 / c30 - 1) * 100; if (g >= 1) up++; else if (g <= -1) dn++; } }
   const y = k => { const f = at(p, i + k, 10); return f === f ? (f / px - 1) * 100 : NaN; }, d = new Date(t), f = v => (v === v && isFinite(v) ? +v.toFixed(4) : "");
   rows.push([d.toISOString().replace(".000", ""), p, r.flag === "conf" ? 1 : 0, r.move_pct, r.buy_pct, r.building, r.fast, f(pctBack(p, i, 5, px)), f(pctBack(p, i, 15, px)), f(pctBack(p, i, 60, px)), f(pctBack(p, i, 240, px)),
-    f((px - l4) / (h4 - l4 || 1)), f((px / h4 - 1) * 100), f((px / l60 - 1) * 100), f(tr15(0, 15) / (med(base) || NaN)), f(bn ? bs / bn : NaN), f(h15 > -Infinity ? (h15 / l15 - 1) * 100 : NaN),
+    f((px - l4) / (h4 - l4 || 1)), f((px / h4 - 1) * 100), f((px / l60 - 1) * 100), f(tr15(0, 15) / (med(base) || NaN)), f(bn ? bs / bn : NaN), f(pr15),
     up, dn, n, d.getUTCHours(), d.getUTCDay(), f(ph > -Infinity && pc === pc ? (ph / pc - 1) * 100 : NaN), covOk, f(y(5)), f(y(15)), f(y(60)), f(y(240)), f(h15 > -Infinity ? (h15 / px - 1) * 100 : NaN), f(l15 < Infinity ? (l15 / px - 1) * 100 : NaN)].join(","));
 }
 fs.writeFileSync(out, [cols.join(",")].concat(rows).join("\n") + "\n");
