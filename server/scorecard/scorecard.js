@@ -75,7 +75,7 @@ const done = flags.filter(f => f.c15 != null);
 const epN = list => { const last = {}; let k = 0; for (const f of list) { if (last[f.prod] == null || f.t - last[f.prod] >= 900) { k++; last[f.prod] = f.t; } } return k; };
 
 // trades (lanes share fills: one economic trade = same prod+entry; control kept apart)
-const trades = tradesCsv.rows.map(r => ({lane: r.lane, prod: r.prod, flag: r.flag, et: T(r.entry_utc), xt: T(r.exit_utc), ep: n(r.entry_price), xp: n(r.exit_price), reason: r.reason, held: n(r.held_s),
+const trades = tradesCsv.rows.map(r => ({lane: r.lane, prod: r.prod, flag: r.flag, et: T(r.entry_utc), xt: T(r.exit_utc), ep: n(r.entry_price), qty: n(r.qty), xp: n(r.exit_price), reason: r.reason, held: n(r.held_s),
   fin: n(r.fee_in), fout: n(r.fee_out), gross: n(r.gross_pct), usd: n(r.net_usd), net: n(r.net_pct), mfe: n(r.mfe_pct), mae: n(r.mae_pct), bl: n(r.building), btcBl: n(r.btc_building)}));
 const uniq = list => { const s = new Set(); return list.filter(t => { const k = t.prod + "|" + t.et; if (s.has(k)) return false; s.add(k); return true; }); };
 const sigAll = trades.filter(t => t.lane !== "control"), ctl = trades.filter(t => t.lane === "control");
@@ -176,7 +176,8 @@ for (const tg of TARGETS) for (const st of STOPS) {
   if (v != null && (!bestCell || v > bestCell.v)) bestCell = {tg, st, v};
 }
 curCell = grid[CUR.target + "/" + CUR.stop];
-add("Exits", "E4", "Config regret (offline replay)", 3, "best mean net % over target 1.5-6 / stop 1-5 grid minus current 3/2 on the 1-min data (stop assumed first if both in a minute, entry = flag price +0.05%); 0 regret = 100 pts, 1.0+ = 0 pts; needs 30 episodes",
+if (curCell == null) curCell = mean(replayable.map(f => replay(f, CUR.target, CUR.stop)));           // a target/stop outside the grid (e.g. 2.5)
+add("Exits", "E4", "Config regret (offline replay)", 3, "best mean net % over target 1.5-6 / stop 1-5 grid minus the current target/stop (from the config) on the 1-min data (stop assumed first if both in a minute, entry = flag price +0.05%); 0 regret = 100 pts, 1.0+ = 0 pts; needs 30 episodes",
   30, epN(replayable), () => bestCell.v - curCell, v => lin(v, 1.0, 0), v => f2(v) + " pts (best " + bestCell.tg + "/" + bestCell.st + ")");
 
 // ---- Data quality
@@ -213,7 +214,7 @@ const {LOG_FILE} = require("../logstore"), stray = files.filter(f => !LOG_FILE.t
 add("Operations", "O2", "Stray files in the logs folder", 2, "count of entries other than missed-moves.csv, near-misses.csv, rules-history.csv, flags.csv, flags-open.csv, signals.csv, heartbeat.csv, paper-trades.csv, minute-*.csv, summary.md, README.md, .gitignore; 0 = 100, 5+ = 0; always counts", 0, 1, () => stray.length, v => lin(v, 5, 0), v => v + (stray.length ? " (" + stray.join(", ") + ")" : ""));
 let sumAge = null; try { const s = fs.readFileSync(path.join(dir, "summary.md"), "utf8").match(/Updated (\S+Z)/); if (s && tMax != null) sumAge = (T(s[1]) - (tMax + 60)) / 60; } catch (e) {}
 add("Operations", "O3", "Summary freshness", 1, "minutes between the last minute row and summary.md 'Updated' stamp (absolute); 100 at <=20, 0 at >=120", 0, sumAge == null ? 0 : 1, () => Math.abs(sumAge), v => lin(v, 120, 20), v => f2(v, 0) + " min");
-const incons = trades.filter(t => { if (t.gross == null || t.net == null || t.fin == null) return true; const cost = t.fin / (CUR.taker / 100); return Math.abs(t.net - (t.gross - (t.fin + t.fout) / cost * 100)) > 0.05 || !(t.xt >= t.et); });
+const incons = trades.filter(t => { if (t.gross == null || t.net == null || t.fin == null || !(t.ep * t.qty > 0)) return true; const cost = t.ep * t.qty; return Math.abs(t.net - (t.gross - (t.fin + t.fout) / cost * 100)) > 0.05 || !(t.xt >= t.et); });
 add("Operations", "O4", "Paper-trade row consistency", 1, "share of trades where net_pct = gross_pct - fees/cost (+/-0.05) and exit >= entry; 0 pts at 90%, 100 at 100%; needs 5", 5, trades.length, () => 1 - incons.length / trades.length, v => lin(v, 0.9, 1), pc);
 
 // ---------------------------------------------------------------- newer logs: flags-open.csv, signals.csv, heartbeat.csv
