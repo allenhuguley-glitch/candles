@@ -64,7 +64,7 @@ function createPaper(cfg, eng, hooks = {}) {
   function enter(L, ln, pd, tk) {
     if (hooks.entriesOpen && !hooks.entriesOpen(tk.t)) { ln.missed++; if (L.lvl !== "control") say(L, pd, "missed", "outside_run_hours"); return; }     // too close to the end of the run hours for the trade to finish inside them
     const px = tk.ask > 0 ? tk.ask : tk.p * (1 + P.slipPct / 100);
-    const qty = r8(P.spend / px), feeIn = qty * px * fee("taker");
+    const qty = r8(P.spend / px), feeIn = qty * px * fee(P.entryOrder === "limit" ? "maker" : "taker");     // entryOrder "limit" = what a resting limit buy costs (maker 0.5%); it still buys at the ask here, so a limit entry's fill risk is NOT modelled: treat it as a best case
     if (!(qty > 0) || ln.cash < qty * px + feeIn) { ln.missed++; if (L.lvl !== "control") say(L, pd, "missed", "no_cash"); return; }
     ln.cash -= qty * px + feeIn;
     ln.pos[pd.prod] = {prod: pd.prod, lvl: pd.lvl, t: tk.t, px, qty, feeIn, bl: pd.bl, btcBl: pd.btcBl, btc0: eng.S["BTC-USD"] && eng.S["BTC-USD"].price != null ? eng.S["BTC-USD"].price : null, hi: px, lo: px, targetPx: px * (1 + P.targetPct / 100), stopPx: px * (1 - P.stopPct / 100)};

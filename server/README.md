@@ -75,7 +75,7 @@ Seven "lanes" trade pretend money ($1,000 each, $100 per trade, at most 3 open a
 | `early-bb`, `conf-bb` | same, and Bitcoin's Building is not bearish either |
 | `control` | on a timer, about every 10 minutes per coin (`controlEveryMin`), with no signal at all: what luck earns |
 
-Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
+Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). Coinbase charges by order type, not by side (Intro tier: maker 0.5%, taker 0.9%): a market buy pays taker, a resting limit buy pays maker. `paper.entryOrder: "limit"` in the config charges the maker fee on entry (and the scorecard follows it), but the lanes still buy at the ask, so a limit entry's fill risk is not modelled: it is a best case, not a result. Default `"market"`. It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
 Building turning bearish after 20 s, or 15 minutes. The numbers are a first guess; the log will show if they need changing. If a lane cannot beat `control`, the flag adds nothing.
 
 ## Historical backfill (supplement to the log)

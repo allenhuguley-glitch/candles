@@ -26,6 +26,7 @@ Stages: **H** = tested on replayed history · **L** = live log only · **S** = l
 | 12-03 | Time of day / session | H | 1,067 | hourly means −2.9% to +1.6% on 33-59 episodes | | 2 | n/a | **Noise** (no hour or session stands apart) |
 
 ## Notes
+- Fees: Coinbase Intro tier, maker 0.5% / taker 0.9%, by order type not side (checked against the account's fills: buys and sells are a mix of both). History studies use a fixed 1.4% round trip (market buy + limit sell, or limit buy + market sell). A limit buy plus limit sell would be 1.0% and a market round trip 1.8%, but the 12-coin gross 15-minute mean is −0.07%, so no fee level in reach makes the flag rule profitable.
 - The first two live days were RITUAL's best days. History puts the baseline at about −1.0% to −1.3% per episode before spread, and no filter tried so far lifts any group clear of zero over 100 days.
 - Adoption statistics use means. One outlier produced a "meets the numbers" result for the 4h-high idea. `progress.js` now prints the median, the mean without the top 3 and a day-resampled 95% interval, and a candidate fails if it is outlier-driven or its interval includes 0 (the 4h-high idea now fails both). `replay/hold.js` uses the same statistics.
 - Regenerate: `node server/history/backfill.js COIN-USD`, `node server/history/merge.js <into> <backfill folders>`, then the replays in `server/replay/` on the merged folder.

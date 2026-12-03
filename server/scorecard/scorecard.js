@@ -19,7 +19,8 @@ const HIST = opt("--history", path.join(here, "score-history.csv"));
 // Fees and paper settings come from config.json + config.local.json, like the run hours below, so changing them there does not make the scorecard misjudge every trade.
 const CFG = (() => { const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(here, "..", f), "utf8")); } catch (e) { return {}; } }, b = rd("config.json"), l = rd("config.local.json"); return {fees: Object.assign({}, b.fees, l.fees), paper: Object.assign({}, b.paper, l.paper)}; })();
 const CUR = {target: CFG.paper.targetPct == null ? 3 : +CFG.paper.targetPct, stop: CFG.paper.stopPct == null ? 2 : +CFG.paper.stopPct, taker: CFG.fees.taker == null ? 0.9 : +CFG.fees.taker, maker: CFG.fees.maker == null ? 0.5 : +CFG.fees.maker};
-const FEE = +opt("--fee", CUR.taker + CUR.maker);            // round trip %, taker in + maker out (--fee overrides)
+CUR.entry = CFG.paper.entryOrder === "limit" ? CUR.maker : CUR.taker;                  // Coinbase charges by order type, not side: a market buy pays taker, a resting limit buy pays maker
+const FEE = +opt("--fee", CUR.entry + CUR.maker);            // round trip %, entry + maker target exit (--fee overrides)
 const minOf = a => { let m = Infinity; for (const x of a) if (x < m) m = x; return m; }, maxOf = a => { let m = -Infinity; for (const x of a) if (x > m) m = x; return m; };   // Math.min(...a) throws on very long arrays
 
 // ---------------------------------------------------------------- helpers
@@ -165,10 +166,10 @@ function replay(f, tg, st) {
   const pm = byProd[f.prod], m0 = Math.floor(f.t / 60) * 60, entry = f.p * 1.0005; let last = null;
   for (let k = 1; k <= 15; k++) {
     const r = pm[m0 + k * 60]; if (!r) continue; last = r;
-    if (r.l <= entry * (1 - st / 100)) return -st - CUR.taker - CUR.taker;
-    if (r.h >= entry * (1 + tg / 100)) return tg - CUR.taker - CUR.maker;
+    if (r.l <= entry * (1 - st / 100)) return -st - CUR.entry - CUR.taker;
+    if (r.h >= entry * (1 + tg / 100)) return tg - CUR.entry - CUR.maker;
   }
-  return last ? (last.c / entry - 1) * 100 - CUR.taker * 2 : null;
+  return last ? (last.c / entry - 1) * 100 - CUR.entry - CUR.taker : null;
 }
 const grid = {}; let bestCell = null, curCell = null;
 for (const tg of TARGETS) for (const st of STOPS) {
