@@ -24,6 +24,12 @@ whether the other coins were just following Bitcoin.
 | `rules-history.csv` | One row each time the rules set in `server/rules.json` changes, or when a rule or paper setting number changed without a new set (the `change` column then says `WARNING_numbers_changed_without_new_set`). See "Rules versions" below |
 | `summary.md` | Hit rates and results after fees, by flag type, by Building and Bitcoin state, and per paper lane (all time and last 24 h), with each lane's `Won` share next to `Needs to break even`, the win share it must reach to come out level after fees |
 
+## Donchian paper lane (daily candles, separate from the flag lanes)
+
+Once a day after 00:10 UTC the logger runs one more pretend-money lane: **Donchian 20/10 with a Bitcoin filter** on every USD coin with 250+ days of history. After a day closes, with Bitcoin above its 200-day average, it buys a coin whose close is above its highest high of the 20 days before; it sells when the close is below the lowest low of the 10 days before, or when Bitcoin is no longer above its average. Fills are the live ask (buy) and bid (sell); if the Mac was off and the run is more than 6 hours late it uses the day's close and marks it `close`. Coins already in an uptrend when it starts are not bought until they break out again. It uses no keys and places no orders; turn it off with `"donchian": {"enabled": false}` in `config.local.json`.
+
+Files: `donchian-trades.csv` (closed trades: entry and exit signal close, real fill, net after 1.4% on closes and after 1.8% on real fills), `donchian-days.csv` (one row per day), `donchian-state.json` (open positions). Read it with `node server/replay/donchian-score.js <logs folder>`. The verdict rules are fixed in that script before any data exists: nothing is concluded before 200 trades and 365 days; at 12 months the 95% interval of the real-fill net per trade must be above 0 and survive removing the best quarter, otherwise it stays paper-only. The backtest it comes from was positive only in 2023-24 (`history/LEDGER.md`).
+
 The `logs` branch is **public** while the repo is public. The files contain only market data and pretend trades, no keys or personal data.
 To keep them private, make a second private repo and put its address in `repoUrl` (see Settings below).
 

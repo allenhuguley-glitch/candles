@@ -16,6 +16,7 @@ const summary = require("./summary");
 const rulesReg = require("./rules");
 const hoursMod = require("./hours");
 const {createNotifier} = require("./notify");
+const {createDonchian} = require("./donchian");
 
 const argv = process.argv.slice(2), has = f => argv.includes(f), val = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const ts = () => new Date().toISOString().slice(11, 19) + "Z";
@@ -193,10 +194,14 @@ async function main() {
     log(`Status: ${px}`); log(`        flags since start ${counts.flags} · paper trades ${counts.trades} (${counts.wins} won) · paper accounts: ${parts}`);
   }, 300000);
 
+  // Donchian 20/10 + Bitcoin-filter paper lane on daily candles (donchian.js): once a day after 00:10 UTC; independent of the flag lanes and the run hours
+  const dc = createDonchian(cfg, {dir: store.dir, log, getJson}), dcTimer = setInterval(() => dc.maybeRun().catch(e => log("donchian: " + e.message)), 300000);
+  setTimeout(() => dc.maybeRun().catch(e => log("donchian: " + e.message)), 30000);
+
   async function shutdown(sig) {
     if (stopping) process.exit(1);
     stopping = true; console.log(`\n${sig} received: saving and pushing...`);
-    clearInterval(tickTimer); clearInterval(stateTimer); clearInterval(pushTimer); clearInterval(statusTimer); feed.stop(); eng.flush();
+    clearInterval(tickTimer); clearInterval(stateTimer); clearInterval(pushTimer); clearInterval(statusTimer); clearInterval(dcTimer); feed.stop(); eng.flush();
     await Promise.race([pushNow("final"), new Promise(r => setTimeout(r, 30000))]);
     log("Stopped. Safe to close this window."); process.exit(0);
   }
