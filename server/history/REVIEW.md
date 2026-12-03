@@ -52,7 +52,7 @@ Gross (before fee) 15-minute mean on 12 coins: **−0.07%**. The flag has no dir
 
 One position per coin at a time, entry at the flag price, minute-bar exits, fee 1.4%.
 Rules: fixed hold (5 min to 8 h); trailing stop (1-12% below the highest high since entry, max hold 8 h; filled at the stop price, or the bar's open if it gapped); trailing stop only after a minimum hold; stop + target (1-5% stop, 2-10% target; stop assumed first when one minute touches both).
-**Results (12 coins).** Fixed holds ≤ 2 h: expectancy −1.37% to −1.55%, intervals below 0. 4 h: −0.39% (win 28% vs 30% needed, payoff 2.29, interval −2.22 to +2.36); 8 h: −0.24%. Trailing stops: −1.6% to −2.4%. Stop + target: −1.65% to −1.78%; arithmetic: after the fee a 1% stop / 2% target needs a 75% win rate.
+**Results (12 coins).** Fixed holds ≤ 2 h: expectancy −1.37% to −1.55%, intervals below 0. 4 h: −0.39% (win 28% vs 30% needed, payoff 2.29, interval −2.22 to +2.36); 8 h: −0.24%. Trailing stops: −1.6% to −2.4%. Stop + target: −1.65% to −1.78%; arithmetic: after the fee a 1% stop / 2% target needs an 80% win rate (stop −2.4% and target +0.6% net: 2.4 / 3.0).
 **Verdict.** 4-8 h holds are near break-even and unproven; everything else has intervals below zero.
 
 ### 3.3 Entry filters on flags (all failed)

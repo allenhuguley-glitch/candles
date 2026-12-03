@@ -22,7 +22,7 @@ function progress(title, eps, cands, val) {          // eps: [{t (ms), prod}], c
     const v = s.map(val), t3 = meanTrimmed(v) - meanTrimmed(eps.map(val)), ci = dayBootstrap(eps.map(r => ({t: r.t, v: val(r), r})), x => fn(x.r));
     let worst = null;                                                  // leave-coins-out: the lead over all episodes after dropping every single coin, and (with 4+ coins) every PAIR of coins, from both sides; the lowest one counts
     const cs = [...new Set(s.map(r => r.prod))], drops = cs.length > 1 ? cs.map(c => [c]) : [];
-    if (cs.length >= 4) for (let x = 0; x < cs.length; x++) for (let y = x + 1; y < cs.length; y++) drops.push([cs[x], cs[y]]);
+    if (cs.length >= 3) for (let x = 0; x < cs.length; x++) for (let y = x + 1; y < cs.length; y++) drops.push([cs[x], cs[y]]);
     for (const d of drops) { const s2 = s.filter(r => !d.includes(r.prod)), a2 = eps.filter(r => !d.includes(r.prod)); if (!s2.length || !a2.length) continue; const own = mean(s2.map(val)), l = Math.min(own - mean(a2.map(val)), own); if (worst == null || l < worst.lead) worst = {coin: d.map(c => c.replace("-USD", "")).join("+"), lead: l}; }     // the lower of: its lead over the rest, and its own mean net (a lead over a losing average is not a profit)
     if (s.length && !(mean(v) > 0)) need.push(`still loses after fees (${mean(v).toFixed(2)}%)`);     // beating the other episodes is not enough: the bucket itself has to make money
     if (worst && !(worst.lead > 0)) need.push(`lead or profit gone without ${worst.coin}`);

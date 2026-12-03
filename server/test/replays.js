@@ -74,7 +74,7 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
 // ---- features.js: no feature column may change when only the bars AFTER the flag change (a "range15" built from the next 15 minutes once leaked the future)
 {
   const build = perturb => { const dir = mk(), rows = [HDR]; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (const k of ["X", "Y", "Z"]) { let px = 100; for (let m = 0; m < 600; m++) { px *= 1 + (rnd() - 0.5) * 0.01; const c = m > 300 && perturb ? px * (1 + (k === "X" ? 0.2 : 0.1) * Math.sin(m)) : px; rows.push(`${iso(m)},${k}-USD,${c},${c * 1.002},${c * 0.998},${c},${5 + Math.floor(rnd() * 20)},${40 + Math.floor(rnd() * 20)},0,0`); } }
+    for (const k of ["X", "Y", "Z"]) { let px = 100; for (let m = 0; m < 600; m++) { px *= 1 + (rnd() - 0.5) * 0.01; const c = m >= 300 && perturb ? px * (1 + (k === "X" ? 0.2 : 0.1) * Math.sin(m)) : px; rows.push(`${iso(m)},${k}-USD,${c},${c * 1.002},${c * 0.998},${c},${5 + Math.floor(rnd() * 20)},${40 + Math.floor(rnd() * 20)},0,0`); } }
     fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
     fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price,move_pct,buy_pct,building,fast", `${iso(300, 20)},X-USD,conf,100,1,80,0.5,0.5`].join("\n") + "\n");
     const o = path.join(dir, "f.csv"); execFileSync("node", [path.join(__dirname, "..", "history", "features.js"), dir, "--out", o], {encoding: "utf8"});
@@ -102,8 +102,34 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   check("trend: header, benchmarks and the rule table print", /TREND FOLLOWING: 2 coins/.test(out) && /BENCHMARKS\s+buy & hold BTC: total \+\d+%/.test(out) && /Donchian 20\/10 \+ BTC>200d/.test(out), out.split("\n").slice(0, 3).join("|"));
   const outS = execFileSync("node", [path.join(__dirname, "..", "replay", "trend.js"), dir, "--sims", "50", "--from", "2025-01-01", "--slots", "3", "--universe", "5", "--only", "Donchian 20/10"], {encoding: "utf8"});
   check("trend: small-account mode prints its table without crashing", /SMALL ACCOUNT: 3 slots/.test(outS) && /too few trades/.test(outS), outS.split("\n").slice(-4).join("|").slice(0, 200));
-  check("trend: the single open trade is not counted; too few trades is said", /too few trades \(0\)/.test(out), out.split("\n").filter(l => /Donchian 20\/10 /.test(l)).join("|").slice(0, 160));
+  check("trend: the open trades ARE counted (closed at the last candle); too few trades is said", /too few trades \(2\)/.test(out), out.split("\n").filter(l => /Donchian 20\/10 /.test(l)).join("|").slice(0, 160));
   fs.rmSync(dir, {recursive: true, force: true});
+}
+// ---- review fixes (external code review): each defect gets a fixture that fails on the old code
+{
+  const holdRow = (flagLines, bars, pat) => { const dir = mk(); fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), [HDR].concat(bars).join("\n") + "\n");
+    fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price"].concat(flagLines).join("\n") + "\n");
+    const out = run("hold.js", dir); fs.rmSync(dir, {recursive: true, force: true}); return (out.split("\n").find(l => pat.test(l)) || "").trim().split(/\s+/).join(" "); };
+  // trailing stop: a bar that spans 99-110 must not use its own 110 high to raise the stop above its own 99 low (order inside a minute is unknown)
+  const tb = []; for (let m = 0; m < 60; m++) tb.push(m === 10 ? `${iso(m)},X-USD,100,110,99,100,10,50,0,0` : bar(m, "X-USD", m < 10 ? 100 : 108));
+  const t5 = holdRow([`${iso(9, 5)},X-USD,conf,100`], tb, /^\s+trail 5%\s+\d/);
+  check("hold: trailing stop does not use the current bar's high against its own low (exit at the last close, +6.60 net)", /^trail 5% 1 \+6\.60/.test(t5), t5);
+  // episodes: a second flag 7 minutes after the first belongs to the same 15-minute episode, even once the 5-minute trade is over
+  const fb = []; for (let m = 0; m < 60; m++) fb.push(bar(m, "X-USD", 100));
+  const e5 = holdRow([`${iso(9, 5)},X-USD,conf,100`, `${iso(16, 5)},X-USD,conf,100`], fb, /^\s+hold 5 min\s+\d/);
+  check("hold: one trade per 15-minute episode (the same rule as features, luck and meter4h)", /^hold 5 min 1 /.test(e5), e5);
+  // merge.js: refuses a destination that is, contains or sits inside an input (it wipes the destination first)
+  const md = mk(), ind = path.join(md, "in"); fs.mkdirSync(ind); fs.writeFileSync(path.join(ind, "flags.csv"), "a,b\n1,2\n");
+  const tryMerge = (into, ...ins) => { try { execFileSync("node", [path.join(__dirname, "..", "history", "merge.js"), into, ...ins], {encoding: "utf8", stdio: "pipe"}); return 0; } catch (e) { return e.status; } };
+  check("merge: destination equal to an input is refused and the input survives", tryMerge(ind, ind) === 1 && fs.existsSync(path.join(ind, "flags.csv")));
+  check("merge: destination that is the parent of an input is refused", tryMerge(md, ind) === 1 && fs.existsSync(path.join(ind, "flags.csv")));
+  check("merge: a separate destination works", tryMerge(path.join(md, "out"), ind) === 0 && fs.existsSync(path.join(md, "out", "flags.csv")));
+  fs.rmSync(md, {recursive: true, force: true});
+  // progress: a bucket on THREE coins gets the pair test (A+B carry it; without them only C is left)
+  const {progress: prog} = require("../replay/progress"), eps3 = []; for (const [ci, c] of ["A-USD", "B-USD", "C-USD"].entries()) for (let i = 0; i < 40; i++) eps3.push({t: T0 + (i % 10) * 864e5 + i * 1000 + ci, prod: c, cand: i % 2 === 0, n: i % 2 === 0 ? (ci < 2 ? 5 : -1) : 0});
+  const l3 = [], log3 = console.log; console.log = x => l3.push(String(x)); prog("fixture3", eps3, [["carried3", r => r.cand]], r => r.n); console.log = log3;
+  const row3 = l3.find(l => /^\s+carried3\s/.test(l)) || "";
+  check("progress: pair removal is tested for a 3-coin bucket", /gone without A\+B/.test(row3) && !/meets the numbers/.test(row3), row3);
 }
 console.log(pass ? "PASS  replay fixtures: runlen legs, run age/gain buckets, dedup; breadth counts, surge, windows" : "FAIL  replays");
 process.exit(pass ? 0 : 1);

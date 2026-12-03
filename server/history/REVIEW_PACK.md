@@ -52,7 +52,7 @@ Gross (before fee) 15-minute mean on 12 coins: **−0.07%**. The flag has no dir
 
 One position per coin at a time, entry at the flag price, minute-bar exits, fee 1.4%.
 Rules: fixed hold (5 min to 8 h); trailing stop (1-12% below the highest high since entry, max hold 8 h; filled at the stop price, or the bar's open if it gapped); trailing stop only after a minimum hold; stop + target (1-5% stop, 2-10% target; stop assumed first when one minute touches both).
-**Results (12 coins).** Fixed holds ≤ 2 h: expectancy −1.37% to −1.55%, intervals below 0. 4 h: −0.39% (win 28% vs 30% needed, payoff 2.29, interval −2.22 to +2.36); 8 h: −0.24%. Trailing stops: −1.6% to −2.4%. Stop + target: −1.65% to −1.78%; arithmetic: after the fee a 1% stop / 2% target needs a 75% win rate.
+**Results (12 coins).** Fixed holds ≤ 2 h: expectancy −1.37% to −1.55%, intervals below 0. 4 h: −0.39% (win 28% vs 30% needed, payoff 2.29, interval −2.22 to +2.36); 8 h: −0.24%. Trailing stops: −1.6% to −2.4%. Stop + target: −1.65% to −1.78%; arithmetic: after the fee a 1% stop / 2% target needs an 80% win rate (stop −2.4% and target +0.6% net: 2.4 / 3.0).
 **Verdict.** 4-8 h holds are near break-even and unproven; everything else has intervals below zero.
 
 ### 3.3 Entry filters on flags (all failed)
@@ -180,7 +180,7 @@ Stages: **H** = tested on replayed history · **L** = live log only · **S** = l
 | 12-03 | Spread under 0.5% | L only (spread is live-only) | 63 | −0.50% / −1.48% (28% win) | +2.95 / +1.06 | 6 | RITUAL flags beat control, FIGHT and BILL do not | **Not an edge**: RITUAL only; the rest equal their own no-flag baseline |
 | 12-03 | Breadth: 0-1 / 2+ other coins up; surge 3x+ | H: 12 coins, 60-152 days | 562 / 126 / 78 | all-episode median −1.9%; surge 3x+ median −2.49% | ±0.1 to ±0.5 in both halves for breadth; surge −1.18 / −1.28 | 9-11 | n/a | **Rejected**: breadth buckets sit within noise (intervals span 0); surge 3x+ is worse than average (interval −2.46 to +0.02) |
 | 12-03 | **Baseline on 12 coins** (10 added: PEARL, LIGHTER, SENT, ASTER, DRV, ALIGN, ZAMA, BNKR, EDGE, RARE; 60 days) | H | 2,245 | all −1.47% / −1.93%; the 10 new coins alone −1.90% / −2.03% (15% win) | n/a | 12 | n/a | **Loses harder on ordinary coins**: RITUAL and FIGHT were the best case, not a typical one |
-| 12-03 | Hold study on 12 coins | H, `replay/hold.js` (expectancy lens) | 741 (4 h) to 4,359 | 4 h: expectancy −0.39%, win 28% vs 30% needed, payoff 2.3, PF 0.89; 8 h: −0.24%, 29% vs 30%, PF 0.94; shorter holds −1.4% to −1.55%, PF 0.26-0.58; trailing stops and stop+target −1.6% to −2.4% (payoff 0.3-1.7, never enough for their break-even win rate) | n/a | 12 | n/a | **4-8 h holds are near break-even, not proven or rejected** (interval −2.2 to +2.4; half the winnings come from 1-2 days of 40-46 winning days). Everything shorter and every stop/target/trail variant has an interval below 0. Tight stop+target fails on arithmetic: after a 1.4% fee a 1% stop / 2% target needs a 75% win rate |
+| 12-03 | Hold study on 12 coins | H, `replay/hold.js` (expectancy lens) | 741 (4 h) to 4,359 | 4 h: expectancy −0.39%, win 28% vs 30% needed, payoff 2.3, PF 0.89; 8 h: −0.24%, 29% vs 30%, PF 0.94; shorter holds −1.4% to −1.55%, PF 0.26-0.58; trailing stops and stop+target −1.6% to −2.4% (payoff 0.3-1.7, never enough for their break-even win rate) | n/a | 12 | n/a | **4-8 h holds are near break-even, not proven or rejected** (interval −2.2 to +2.4; half the winnings come from 1-2 days of 40-46 winning days). Everything shorter and every stop/target/trail variant has an interval below 0. Tight stop+target fails on arithmetic: after a 1.4% fee a 1% stop / 2% target needs an 80% win rate (stop −2.4% and target +0.6% net: 2.4 / 3.0) |
 | 12-03 | Hold length (5 min to 8 h), one trade per coin at a time | H: RITUAL + FIGHT, `replay/hold.js` | 1,598 (5 min) down to 207 (8 h) | 15 min −1.26% / −1.72%; 4 h +1.87% / −2.90%; 8 h +2.25% / −3.48% | n/a | 2 | n/a | **Not an edge**: the long-hold means come from a few huge runs (win 32-35%, median worse than short holds, no-top-3 mean −1.9% to −2.1%, interval over days spans −2.5 to +8.9) |
 | 12-03 | Trailing stop 1-12%, with or without a minimum hold | H | 410 to 2,206 | −1.3% to −2.6% | n/a | 2 | n/a | **Worse than fixed holds**: stops cut winners at the first pullback; every interval is below 0 except the 8% after 1 h (−3.0 to +0.4) |
 | 12-03 | Stop + target (1-5% stop, 2-10% target) | H | 800-2,101 | −1.6% to −1.8% | n/a | 2 | n/a | **Rejected**: the 1.4% fee exceeds the typical target gain; win rate up to 45% still loses |
@@ -188,7 +188,8 @@ Stages: **H** = tested on replayed history · **L** = live log only · **S** = l
 | 12-03 | Flag-as-filter, single features (18 features x top/bottom 20%, thresholds from the first 60% of time, scored on the last 40%) | H: 12 coins | test 895 (baseline −1.37% / −2.05%, 21% win) | best of 36 slices: test mean +0.23%; 1 of 36 above 0; the top 6 by training lead scored −0.6% to −2.1% | n/a | 12 | n/a | **No filter survives out of sample.** A first run seemed to find one (41% win): `range15` in `features.js` used the 15 minutes AFTER the flag. Fixed and covered by a leak test |
 | 12-03 | Expectancy of a flag by horizon (all flags, 12 coins) | H | 2,236 | 15 min −1.47% (win 21%, needs 41%, PF 0.38); 1 h −1.31% (28% vs 39%); 4 h −0.22% (32% vs 33%, PF 0.95, interval −2.45 to +2.86). 10 new coins alone: 15 min −1.74%, 1 h −1.85%, 4 h −2.58% (interval −3.25 to −1.94). RITUAL + FIGHT: 4 h +2.39% (39% vs 31%, half the winnings from 1 of 24 winning days) | n/a | 12 | n/a | **Negative expectancy at every horizon on ordinary coins.** The only positive cell is RITUAL + FIGHT at 4 h, one lucky stretch, not repeated on the other 10 |
 | 12-03 | **Luck factor**: flags vs random entries (same coins, same trade counts, same hold, same fee), `replay/luck.js` | H: 12 coins; 1,000 random runs | 2,267 (15 min) | All 12: 15 min edge −0.10, 1 h −0.03, 4 h +0.46 (p 0.17). 10 new coins: edge −0.32 / −0.38 / −0.95 (p 1.0: the flag is WORSE than random timing). RITUAL + FIGHT: +0.14 / +0.35 / +2.00 (4 h p 0.04) | n/a | 12 | random entries | **No timing information on ordinary coins; the only nominal signal (RITUAL + FIGHT, 4 h, p 0.04) is not significant after allowing for ~150 ideas tried (adjusted p ≈ 1)** |
-| 12-03 | **Trend following on daily candles** (355 coins, 2021-2026; SMA 50/100/200, Donchian 20/10 and 55/20, each with and without a Bitcoin > 200-day filter), `replay/trend.js` | H, 10 variants | 508-13,028 trades per rule | **Donchian 20/10 + BTC filter**: expectancy +3.84% per trade (win 33% vs 26% needed, payoff 2.85, PF 1.38, interval +0.47 to +7.68), adjusted p 0.005; portfolio +49% (CAGR 6.9%, drawdown −38%) vs BTC buy & hold +89% (CAGR 11.3%, drawdown −77%). Unfiltered Donchian 20/10: portfolio +110% (CAGR 13.3%, Sharpe 0.56) but expectancy interval −2.3 to +3.5. All SMA rules lose or are within noise | by period: 2021-mid-2023 −2.12% (interval −6.0 to +2.4), mid-2023-2024 **+11.78%** (+4.7 to +19.6), 2025-26 −3.01% (−5.8 to +0.02) | 355 | random start dates | **Regime-dependent, not an edge yet**: the whole gain comes from the 2023-24 bull market; it is negative in the other two periods. Survives a 1-day delay and fees 1.0-1.8%. Survivorship bias flatters it. Worth a forward test, nothing more |\n| 12-03 | **Trend following, small account**: 5-10 slots, most liquid 15-300 coins, signals taken in liquidity order (`trend.js --slots K --universe M`) | H, 12 configs | 97-678 trades | Donchian 20/10 (+ BTC filter), top-30 universe: expectancy −0.7% to +0.9% (+BTC: −0.05% to +0.2%), every interval spans 0 (about ±4-5 pts); portfolios −26% to −75% total, drawdowns −57% to −91%; universe 100-300: −3.5% to −6.6% per trade, intervals below 0. Unlimited slots reproduce the broad-market trade list (4,439 vs 4,482 trades), so the simulation is consistent | 2025: −27% to −59% in every config | 15-300 | random start dates, p ≈ 1 | **No evidence of an edge a small account can use.** The broad-market gain does not survive a position limit, a liquidity ranking or a wider universe; results swing by tens of points with the arbitrary choice of universe size and slot count (researcher freedom), which is itself the warning |\n| 12-03 | Time of day / session | H | 1,067 | hourly means −2.9% to +1.6% on 33-59 episodes | | 2 | n/a | **Noise** (no hour or session stands apart) |
+| 12-03 | **Trend following on daily candles** (355 coins, 2021-2026; SMA 50/100/200, Donchian 20/10 and 55/20, each with and without a Bitcoin > 200-day filter), `replay/trend.js` | H, 10 variants | 508-13,028 trades per rule | **Donchian 20/10 + BTC filter**: expectancy +3.84% per trade (win 33% vs 26% needed, payoff 2.85, PF 1.38, interval +0.47 to +7.68), adjusted p 0.005; portfolio +49% (CAGR 6.9%, drawdown −38%) vs BTC buy & hold +89% (CAGR 11.3%, drawdown −77%). Unfiltered Donchian 20/10: portfolio +110% (CAGR 13.3%, Sharpe 0.56) but expectancy interval −2.3 to +3.5. All SMA rules lose or are within noise | by period: 2021-mid-2023 −2.12% (interval −6.0 to +2.4), mid-2023-2024 **+11.78%** (+4.7 to +19.6), 2025-26 −3.01% (−5.8 to +0.02) | 355 | random start dates | **Regime-dependent, not an edge yet**: the whole gain comes from the 2023-24 bull market; it is negative in the other two periods. Survives a 1-day delay and fees 1.0-1.8%. Survivorship bias flatters it. Worth a forward test, nothing more |\n| 12-03 | **Trend following, small account**: 5-10 slots, most liquid 15-300 coins, signals taken in liquidity order (`trend.js --slots K --universe M`) | H, 12 configs | 97-678 trades | Donchian 20/10 (+ BTC filter), top-30 universe: expectancy −0.7% to +0.9% (+BTC: −0.05% to +0.2%), every interval spans 0 (about ±4-5 pts); portfolios −26% to −75% total, drawdowns −57% to −91%; universe 100-300: −3.5% to −6.6% per trade, intervals below 0. Unlimited slots reproduce the broad-market trade list (4,439 vs 4,482 trades), so the simulation is consistent | 2025: −27% to −59% in every config | 15-300 | random start dates, p ≈ 1 | **No evidence of an edge a small account can use.** The broad-market gain does not survive a position limit, a liquidity ranking or a wider universe; results swing by tens of points with the arbitrary choice of universe size and slot count (researcher freedom), which is itself the warning |\n| 12-03 | **Corrections after an external code review** (8 code defects fixed, each with a regression fixture that fails on the old code) | n/a | n/a | Fixed: 1% stop / 2% target needs **80%** wins after the fee, not 75% (the 75% was my arithmetic error); `features.js` features used the flag minute's own bar (trades after the flag), now only complete earlier minutes; `trend.js` and the small-account sim dropped a position still open on the last candle, now closed with its exit fee; `hold.js` trailing stop raised its stop with the same bar's high (now prior bars only) and now uses the shared 15-minute episode rule; small-account liquidity rank used the same day's volume (now the 30 days before); `progress.js` pair removal now runs from 3 coins (was 4); `merge.js` refuses a destination that overlaps an input. Not a defect: daily candles have 0 missing days in all 397 files | Re-run: trend Donchian 20/10 + BTC unchanged (3,074 trades, +3.84%, interval +0.47 to +7.68; unfiltered 4,490 trades, was 4,482). Hold: trailing stops now −1.5% to −1.9% (were −1.6% to −2.4%), fixed holds and stop+target unchanged, all intervals still below 0 except 4-8 h | | | | **No conclusion changes.** The Donchian adjusted p is now computed for 170 comparisons (`--trials`): with 20,000 random runs none beat it, so the raw p is below 0.00005 and the adjusted p is below 0.009. The reviewer's 0.082 came from the 2,000-run resolution floor, not from the data. Still true: the random control is not volatility- or regime-matched, and the gain sits in 2023-24, so it stays paper-only. The single-feature filter slices (all negative) were built with the leaking features and should be re-run before they are cited |
+| 12-03 | Time of day / session | H | 1,067 | hourly means −2.9% to +1.6% on 33-59 episodes | | 2 | n/a | **Noise** (no hour or session stands apart) |
 
 ## Notes
 - **Luck factor.** `replay/luck.js` compares a trade list with random entries on the same coins (same count, hold and fee) and reports the edge over luck, the p-value, and a p-value adjusted for how many ideas were tried (`--trials`, default 150). Adopt nothing with an adjusted p above 0.05.
@@ -278,7 +279,7 @@ function progress(title, eps, cands, val) {          // eps: [{t (ms), prod}], c
     const v = s.map(val), t3 = meanTrimmed(v) - meanTrimmed(eps.map(val)), ci = dayBootstrap(eps.map(r => ({t: r.t, v: val(r), r})), x => fn(x.r));
     let worst = null;                                                  // leave-coins-out: the lead over all episodes after dropping every single coin, and (with 4+ coins) every PAIR of coins, from both sides; the lowest one counts
     const cs = [...new Set(s.map(r => r.prod))], drops = cs.length > 1 ? cs.map(c => [c]) : [];
-    if (cs.length >= 4) for (let x = 0; x < cs.length; x++) for (let y = x + 1; y < cs.length; y++) drops.push([cs[x], cs[y]]);
+    if (cs.length >= 3) for (let x = 0; x < cs.length; x++) for (let y = x + 1; y < cs.length; y++) drops.push([cs[x], cs[y]]);
     for (const d of drops) { const s2 = s.filter(r => !d.includes(r.prod)), a2 = eps.filter(r => !d.includes(r.prod)); if (!s2.length || !a2.length) continue; const own = mean(s2.map(val)), l = Math.min(own - mean(a2.map(val)), own); if (worst == null || l < worst.lead) worst = {coin: d.map(c => c.replace("-USD", "")).join("+"), lead: l}; }     // the lower of: its lead over the rest, and its own mean net (a lead over a losing average is not a profit)
     if (s.length && !(mean(v) > 0)) need.push(`still loses after fees (${mean(v).toFixed(2)}%)`);     // beating the other episodes is not enough: the bucket itself has to make money
     if (worst && !(worst.lead > 0)) need.push(`lead or profit gone without ${worst.coin}`);
@@ -319,18 +320,20 @@ const flags = read("flags.csv").filter(r => (r.flag === "early" || r.flag === "c
 const H = m => m * 60e3;
 // a rule: (bar, state) -> exit price or null; state = {entry, hi, minutes}. Bars after the entry minute, in order, up to maxMin; at maxMin sell at the close.
 const fixed = mins => ({maxMin: mins, step: () => null});
-const trail = (T, minHold = 0, maxMin = 480) => ({maxMin, step: (b, s) => { if (s.minutes < minHold) return null; const stop = s.hi * (1 - T / 100); return b.l <= stop ? Math.min(stop, b.o) : null; }});
+const trail = (T, minHold = 0, maxMin = 480) => ({maxMin, step: (b, s) => { if (s.minutes < minHold) return null; const stop = s.hi * (1 - T / 100);   // s.hi = highest high of the bars BEFORE this one (a bar's own high may come after its low)
+    return b.l <= stop ? Math.min(stop, b.o) : null; }});
 const stopTarget = (S, G, maxMin = 480) => ({maxMin, step: (b, s) => { const st = s.entry * (1 - S / 100), tg = s.entry * (1 + G / 100); if (b.o <= st) return b.o; if (b.l <= st) return st; if (b.h >= tg) return Math.max(tg, b.o); return null; }});   // stop first when one bar touches both: the cautious order
 function run(rule) {
-  const out = [], busy = {};
+  const out = [], busy = {}, lastEp = {};
   for (const f of flags) {
     const P = px[f.prod]; if (!P || (busy[f.prod] || 0) > f.t) continue;
+    if (f.t - (lastEp[f.prod] || -1e18) < 9e5) continue; lastEp[f.prod] = f.t;   // same episode rule as features.js, luck.js, meter4h.js: first flag per coin per 15 minutes
     const m0 = Math.floor(f.t / 60000); let hi = f.p, last = f.p, exit = null, em = m0;
     for (let k = 1; k <= rule.maxMin; k++) {
       const b = P[m0 + k]; em = m0 + k;
       if (!b) continue;
-      last = b.c; hi = Math.max(hi, b.h);
       const x = rule.step(b, {entry: f.p, hi: Math.max(hi, f.p), minutes: k});
+      last = b.c; hi = Math.max(hi, b.h);
       if (x != null) { exit = x; break; }
     }
     if (exit == null) exit = last;
@@ -416,7 +419,7 @@ console.log("\nReading guide: 'edge' is what the flags add over entering at rand
    Limits: only coins listed today are in the data (survivorship bias flatters every long strategy and a "buy the winners" idea most); no spread or slippage beyond the fee. */
 const fs = require("fs"), path = require("path"), {expectancy, dayBootstrap, mean, rng} = require("./stats");
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const dir = argv[0], FEE = +opt("--fee", 1.4), SIMS = +opt("--sims", 1000), FROM = Date.parse(opt("--from", "2021-01-01")), TO = Date.parse(opt("--to", "2100-01-01")), DELAY = +opt("--delay", 0), ONLY = opt("--only", ""), SLOTS = +opt("--slots", 0), UNIV = +opt("--universe", 30), MINROWS = +opt("--min-days", 250), TRIALS = 10;
+const dir = argv[0], FEE = +opt("--fee", 1.4), SIMS = +opt("--sims", 1000), FROM = Date.parse(opt("--from", "2021-01-01")), TO = Date.parse(opt("--to", "2100-01-01")), DELAY = +opt("--delay", 0), ONLY = opt("--only", ""), SLOTS = +opt("--slots", 0), UNIV = +opt("--universe", 30), MINROWS = +opt("--min-days", 250), TRIALS = +opt("--trials", 170);
 if (!dir || !fs.existsSync(dir)) { console.error("usage: node trend.js <daily candles folder> [--fee 1.4] [--sims 1000] [--from 2021-01-01] [--min-days 250]"); process.exit(1); }
 const D = {};
 for (const f of fs.readdirSync(dir).filter(n => /-USD\.csv$/.test(n))) {
@@ -434,9 +437,9 @@ for (const [A, B] of [[20, 10], [55, 20]]) RULES.push({name: `Donchian ${A}/${B}
 for (const r of RULES.slice()) RULES.push({name: r.name + " + BTC>200d", f: r.f, filter: true});
 function positions(a, rule) { const raw = new Uint8Array(a.length); let p = 0; for (let i = 0; i < a.length; i++) { let want = rule.f(a, i, p); if (rule.filter) { const ok = btcOk.get(a[i].t); if (!ok) want = false; } p = want ? 1 : 0; raw[i] = p; } if (!DELAY) return raw; const pos = new Uint8Array(a.length); for (let i = DELAY; i < a.length; i++) pos[i] = raw[i - DELAY]; return pos; }
 function trades(rule) {
-  const out = [];
+  const out = [];   // a position still open on the last candle is closed (marked) there, with its exit fee
   for (const c of coins) { const a = D[c], pos = positions(a, rule); let e = -1;
-    for (let i = 0; i < a.length; i++) { if (pos[i] && e < 0) e = i; if (e >= 0 && (!pos[i] || i === a.length - 1) && (!pos[i] || false)) { if (a[e].t >= FROM && a[i].t <= TO) out.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, e}); e = -1; } } }
+    for (let i = 0; i < a.length; i++) { if (pos[i] && e < 0) e = i; if (e >= 0 && (!pos[i] || i === a.length - 1)) { if (a[e].t >= FROM && a[i].t <= TO) out.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, e, open: !!pos[i]}); e = -1; } } }
   return out.sort((x, y) => x.t - y.t);
 }
 function portfolio(rule) {
@@ -453,9 +456,9 @@ function stats(series) {
   return {cagr: (Math.pow(eq, 1 / yrs) - 1) * 100, dd: dd * 100, sharpe: sd ? m / sd * Math.sqrt(365) : 0, yr, total: (eq - 1) * 100};
 }
 // ---- small account: K slots, liquidity-ranked universe ----------------------------------------------------------------
-function slotSim(rule, K, M) {
+function slotSim(rule, K, M) {   // dv[c][i] = mean dollar volume of the 30 days BEFORE day i (day i's own volume is not known at its open)
   const pos = {}, idx = {}, dv = {}, T = new Set();
-  for (const c of coins) { const a = D[c]; pos[c] = positions(a, rule); idx[c] = new Map(a.map((r, i) => [r.t, i])); const d = new Float64Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i].c * a[i].v; if (i >= 30) s -= a[i - 30].c * a[i - 30].v; d[i] = i >= 29 ? s / 30 : NaN; } dv[c] = d; for (const r of a) T.add(r.t); }
+  for (const c of coins) { const a = D[c]; pos[c] = positions(a, rule); idx[c] = new Map(a.map((r, i) => [r.t, i])); const d = new Float64Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { d[i] = i >= 30 ? s / 30 : NaN; s += a[i].c * a[i].v; if (i >= 30) s -= a[i - 30].c * a[i - 30].v; } dv[c] = d; for (const r of a) T.add(r.t); }
   const days = [...T].sort((x, y) => x - y), held = new Map(), trs = [], ser = [];
   for (const t of days) {
     if (t < FROM || t > TO) continue;
@@ -467,6 +470,7 @@ function slotSim(rule, K, M) {
       for (const [c, i] of cand.filter(x => top.has(x[0])).sort((x, y) => y[2] - x[2])) { if (held.size >= K) break; held.set(c, i); cost += FEE / 200; } }
     ser.push([t, (ret - cost) / K]);
   }
+  for (const [c, e] of held) { const a = D[c], i = a.length - 1; if (a[i].t <= TO) trs.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, open: true}); }   // still held at the end: marked at the last close, with the exit fee
   return {trs, ser};
 }
 const btcSeries = BTC.slice(1).map((r, i) => [r.t, r.c / BTC[i].c - 1]).filter(x => x[0] >= FROM && x[0] <= TO), f2 = v => (v >= 0 ? "+" : "") + v.toFixed(2), f0 = v => (v >= 0 ? "+" : "") + v.toFixed(0);
@@ -620,21 +624,22 @@ const flags = read("flags.csv").filter(r => r.flag === "early" || r.flag === "co
 const cols = ["time_utc", "prod", "conf", "move_pct", "buy_pct", "building", "fast", "r5", "r15", "r60", "r240", "pos240", "from_hi240", "gain_from_low60", "vol_ratio", "buy_pct_15m", "range15", "up_others", "down_others", "n_others", "hour", "dow", "dhi_prior", "cov_ok", "y_5m", "y_15m", "y_60m", "y_240m", "y_hi15", "y_lo15"];
 for (const {t, r} of flags) {
   if (last[r.prod] && t - last[r.prod] < 9e5) continue; last[r.prod] = t; const p = r.prod; if (!C[p]) continue;
-  const i = Math.floor(t / 60000) - lo, px = +r.price; if (!(px > 0) || i < 240 || i + 241 > N) continue;
-  let h4 = -Infinity, l4 = Infinity, l60 = Infinity; for (let k = 0; k <= 240; k++) { const h = H[p][i - k], l = L[p][i - k]; if (h === h) { if (h > h4) h4 = h; if (l < l4) l4 = l; if (k <= 60 && l < l60) l60 = l; } }
+  const i = Math.floor(t / 60000) - lo, px = +r.price; if (!(px > 0) || i < 241 || i + 241 > N) continue;
+  let h4 = -Infinity, l4 = Infinity, l60 = Infinity; for (let k = 1; k <= 240; k++) { const h = H[p][i - k], l = L[p][i - k]; if (h === h) { if (h > h4) h4 = h; if (l < l4) l4 = l; if (k <= 60 && l < l60) l60 = l; } }
   if (h4 === -Infinity) continue;
-  const tr15 = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += T[p][i - k] || 0; return s; }, base = []; for (let k = 15; k < 240; k += 15) base.push(tr15(k, k + 15));
-  let bs = 0, bn = 0; for (let k = 0; k < 15; k++) { const b = B[p][i - k], tt = T[p][i - k]; if (b === b && tt) { bs += b * tt; bn += tt; } }
-  let ph15 = -Infinity, pl15 = Infinity; for (let k = 0; k < 15; k++) { const h = H[p][i - k], l = L[p][i - k]; if (h === h) { if (h > ph15) ph15 = h; if (l < pl15) pl15 = l; } }
+  const tr15 = (a, b) => { let s = 0; for (let k = a; k < b; k++) s += T[p][i - k] || 0; return s; }, base = []; for (let k = 16; k < 241; k += 15) base.push(tr15(k, k + 15));
+  let bs = 0, bn = 0; for (let k = 1; k <= 15; k++) { const b = B[p][i - k], tt = T[p][i - k]; if (b === b && tt) { bs += b * tt; bn += tt; } }
+  let ph15 = -Infinity, pl15 = Infinity; for (let k = 1; k <= 15; k++) { const h = H[p][i - k], l = L[p][i - k]; if (h === h) { if (h > ph15) ph15 = h; if (l < pl15) pl15 = l; } }
   const pr15 = ph15 > -Infinity ? (ph15 / pl15 - 1) * 100 : NaN;     // range of the 15 minutes BEFORE the flag (never use bars after it in a feature column)
   let h15 = -Infinity, l15 = Infinity; for (let k = 1; k <= 15; k++) { const h = H[p][i + k], l = L[p][i + k]; if (h === h && h > h15) h15 = h; if (l === l && l < l15) l15 = l; }
+  // every feature uses only COMPLETE minutes before the flag's minute (k >= 1): the flag minute's own bar holds trades after the flag.
   // the 4h window strictly before the flag minute, as replay/meter4h.js measures it: distance of the last close below that window's high, and whether the window is nearly complete
   let ph = -Infinity, pc = NaN, cnt = 0, lastI = -1; for (let k = 1; k <= 240; k++) { const h = H[p][i - k]; if (h === h) { cnt++; if (h > ph) ph = h; if (lastI < 0) { lastI = k; pc = C[p][i - k]; } } }
-  const covOk = cnt >= 120 && lastI >= 1 && lastI <= 3 && ph > -Infinity && C[p][i - 240] === C[p][i - 240] ? 1 : (cnt >= 120 && lastI >= 1 && lastI <= 3 ? 1 : 0);
-  let up = 0, dn = 0, n = 0; for (const q of coins) if (q !== p) { const c0 = at(q, i), c30 = at(q, i - 30); if (c0 === c0 && c30 === c30) { n++; const g = (c0 / c30 - 1) * 100; if (g >= 1) up++; else if (g <= -1) dn++; } }
+  const covOk = cnt >= 120 && lastI >= 1 && lastI <= 3 ? 1 : 0;   // at least half of the 240 minutes present, newest bar within 3 minutes of the flag
+  let up = 0, dn = 0, n = 0; for (const q of coins) if (q !== p) { const c0 = at(q, i - 1), c30 = at(q, i - 31); if (c0 === c0 && c30 === c30) { n++; const g = (c0 / c30 - 1) * 100; if (g >= 1) up++; else if (g <= -1) dn++; } }
   const y = k => { const f = at(p, i + k, 10); return f === f ? (f / px - 1) * 100 : NaN; }, d = new Date(t), f = v => (v === v && isFinite(v) ? +v.toFixed(4) : "");
   rows.push([d.toISOString().replace(".000", ""), p, r.flag === "conf" ? 1 : 0, r.move_pct, r.buy_pct, r.building, r.fast, f(pctBack(p, i, 5, px)), f(pctBack(p, i, 15, px)), f(pctBack(p, i, 60, px)), f(pctBack(p, i, 240, px)),
-    f((px - l4) / (h4 - l4 || 1)), f((px / h4 - 1) * 100), f((px / l60 - 1) * 100), f(tr15(0, 15) / (med(base) || NaN)), f(bn ? bs / bn : NaN), f(pr15),
+    f((px - l4) / (h4 - l4 || 1)), f((px / h4 - 1) * 100), f((px / l60 - 1) * 100), f(tr15(1, 16) / (med(base) || NaN)), f(bn ? bs / bn : NaN), f(pr15),
     up, dn, n, d.getUTCHours(), d.getUTCDay(), f(ph > -Infinity && pc === pc ? (ph / pc - 1) * 100 : NaN), covOk, f(y(5)), f(y(15)), f(y(60)), f(y(240)), f(h15 > -Infinity ? (h15 / px - 1) * 100 : NaN), f(l15 < Infinity ? (l15 / px - 1) * 100 : NaN)].join(","));
 }
 fs.writeFileSync(out, [cols.join(",")].concat(rows).join("\n") + "\n");
@@ -838,6 +843,8 @@ console.log("  by level  " + byLvl("early") + " | " + byLvl("conf"));
 const fs = require("fs"), path = require("path");
 const [into, ...ins] = process.argv.slice(2);
 if (!into || !ins.length) { console.error("usage: node merge.js <into folder> <backfill folder> [...]"); process.exit(1); }
+const R = x => path.resolve(x), within = (a, b) => { const r = path.relative(a, b); return r === "" || (!r.startsWith("..") && !path.isAbsolute(r)); };   // b is a, or inside a
+for (const d of ins) if (within(R(d), R(into)) || within(R(into), R(d))) { console.error(`refusing: "${into}" and input "${d}" overlap (the destination is wiped first)`); process.exit(1); }
 fs.rmSync(into, {recursive: true, force: true}); fs.mkdirSync(into, {recursive: true});
 const files = new Map();                                       // name -> {head, rows}
 for (const d of ins) for (const f of fs.readdirSync(d).filter(n => /\.csv$/.test(n) && !/^(rules-history|heartbeat|signals|paper-trades)/.test(n))) {

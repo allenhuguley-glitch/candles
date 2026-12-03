@@ -19,18 +19,20 @@ const flags = read("flags.csv").filter(r => (r.flag === "early" || r.flag === "c
 const H = m => m * 60e3;
 // a rule: (bar, state) -> exit price or null; state = {entry, hi, minutes}. Bars after the entry minute, in order, up to maxMin; at maxMin sell at the close.
 const fixed = mins => ({maxMin: mins, step: () => null});
-const trail = (T, minHold = 0, maxMin = 480) => ({maxMin, step: (b, s) => { if (s.minutes < minHold) return null; const stop = s.hi * (1 - T / 100); return b.l <= stop ? Math.min(stop, b.o) : null; }});
+const trail = (T, minHold = 0, maxMin = 480) => ({maxMin, step: (b, s) => { if (s.minutes < minHold) return null; const stop = s.hi * (1 - T / 100);   // s.hi = highest high of the bars BEFORE this one (a bar's own high may come after its low)
+    return b.l <= stop ? Math.min(stop, b.o) : null; }});
 const stopTarget = (S, G, maxMin = 480) => ({maxMin, step: (b, s) => { const st = s.entry * (1 - S / 100), tg = s.entry * (1 + G / 100); if (b.o <= st) return b.o; if (b.l <= st) return st; if (b.h >= tg) return Math.max(tg, b.o); return null; }});   // stop first when one bar touches both: the cautious order
 function run(rule) {
-  const out = [], busy = {};
+  const out = [], busy = {}, lastEp = {};
   for (const f of flags) {
     const P = px[f.prod]; if (!P || (busy[f.prod] || 0) > f.t) continue;
+    if (f.t - (lastEp[f.prod] || -1e18) < 9e5) continue; lastEp[f.prod] = f.t;   // same episode rule as features.js, luck.js, meter4h.js: first flag per coin per 15 minutes
     const m0 = Math.floor(f.t / 60000); let hi = f.p, last = f.p, exit = null, em = m0;
     for (let k = 1; k <= rule.maxMin; k++) {
       const b = P[m0 + k]; em = m0 + k;
       if (!b) continue;
-      last = b.c; hi = Math.max(hi, b.h);
       const x = rule.step(b, {entry: f.p, hi: Math.max(hi, f.p), minutes: k});
+      last = b.c; hi = Math.max(hi, b.h);
       if (x != null) { exit = x; break; }
     }
     if (exit == null) exit = last;
