@@ -30,6 +30,10 @@ Once a day after 00:10 UTC the logger runs one more pretend-money lane: **Donchi
 
 Files: `donchian-trades.csv` (closed trades: entry and exit signal close, real fill, net after 1.4% on closes and after 1.8% on real fills), `donchian-days.csv` (one row per day), `donchian-state.json` (open positions). Read it with `node server/replay/donchian-score.js <logs folder>`. The verdict rules are fixed in that script before any data exists: nothing is concluded before 200 trades and 365 days; at 12 months the 95% interval of the real-fill net per trade must be above 0 and survive removing the best quarter, otherwise it stays paper-only. The backtest it comes from was positive only in 2023-24 (`history/LEDGER.md`).
 
+## Order-book depth log (for the three-candle test)
+
+Coinbase keeps no order-book history, so once a minute (in the first seconds of it, inside the run hours) the logger takes a Level 2 snapshot of each coin in `config.json` and writes one row to `book-YYYY-MM-DD.csv`: best bid and ask, the size at the top, and the **dollars resting within 10, 25, 50 and 100 basis points** of the middle on each side. It uses the public REST book (no keys), about 10 requests a minute, and adds about 1 MB a day to the `logs` branch. Turn it off with `"book": {"enabled": false}` in `config.local.json`. `node server/replay/threecandle.js <logs folder>` asks whether the minute data (and, once 2,000+ snapshots exist, the book) predicts the next three 1-minute candles well enough to beat the fee; it is run twice, with and without the book, on the same minutes.
+
 The `logs` branch is **public** while the repo is public. The files contain only market data and pretend trades, no keys or personal data.
 To keep them private, make a second private repo and put its address in `repoUrl` (see Settings below).
 
