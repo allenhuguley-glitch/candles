@@ -100,6 +100,8 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   for (const k of ["BTC-USD", "X-USD"]) { const rows = [H]; for (let i = 0; i < 400; i++) { const c = i < 100 ? 100 : 100 * Math.pow(1.01, i - 100); rows.push(`${new Date(d0 + i * 864e5).toISOString().replace(".000", "")},${c},${c * 1.005},${c * 0.995},${c},1`); } fs.writeFileSync(path.join(dir, k + ".csv"), rows.join("\n") + "\n"); }
   const out = execFileSync("node", [path.join(__dirname, "..", "replay", "trend.js"), dir, "--sims", "50", "--from", "2025-01-01"], {encoding: "utf8"});
   check("trend: header, benchmarks and the rule table print", /TREND FOLLOWING: 2 coins/.test(out) && /BENCHMARKS\s+buy & hold BTC: total \+\d+%/.test(out) && /Donchian 20\/10 \+ BTC>200d/.test(out), out.split("\n").slice(0, 3).join("|"));
+  const outS = execFileSync("node", [path.join(__dirname, "..", "replay", "trend.js"), dir, "--sims", "50", "--from", "2025-01-01", "--slots", "3", "--universe", "5", "--only", "Donchian 20/10"], {encoding: "utf8"});
+  check("trend: small-account mode prints its table without crashing", /SMALL ACCOUNT: 3 slots/.test(outS) && /too few trades/.test(outS), outS.split("\n").slice(-4).join("|").slice(0, 200));
   check("trend: the single open trade is not counted; too few trades is said", /too few trades \(0\)/.test(out), out.split("\n").filter(l => /Donchian 20\/10 /.test(l)).join("|").slice(0, 160));
   fs.rmSync(dir, {recursive: true, force: true});
 }
