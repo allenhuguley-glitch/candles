@@ -52,11 +52,11 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   check("stats: median, mean without top 3", st.median([1, 2, 100]) === 2 && st.median([1, 2, 3, 4]) === 2.5 && st.meanWithoutTop([1, 2, 3, 4, 100, 200], 3) === 2 && isNaN(st.meanWithoutTop([1, 2], 3)));
   const d1 = st.dayBootstrap(Array.from({length: 40}, (_, i) => ({t: T0 + (i % 10) * 864e5, v: 5})));
   check("stats: a constant series has a zero-width interval at that value", d1 && d1.lo === 5 && d1.hi === 5, JSON.stringify(d1));
-  // 60 episodes over 10 days: the candidate (even ids) earns 0 except one +500 outlier, the others +0.5: it leads on the mean, behind without the top 3
+  // 60 episodes over 10 days: the candidate (even ids) earns 0 except one +500 outlier, the others +0.5: it leads on the mean through one outlier
   const eps = Array.from({length: 60}, (_, i) => ({t: T0 + (i % 10) * 864e5 + i * 1000, prod: i % 3 ? "A-USD" : "B-USD", id: i, n: i === 0 ? 500 : (i % 2 ? 0.5 : 0)}));
   const lines = []; const log = console.log; console.log = x => lines.push(String(x)); progress("fixture", eps, [["even", r => r.id % 2 === 0]], r => r.n); console.log = log;
   const row = lines.find(l => /^\s+even\s/.test(l)) || "";
-  check("progress: an outlier-driven lead is not 'meets the numbers'", /outlier-driven/.test(row) && !/meets the numbers/.test(row), row);
+  check("progress: a lead from one lucky day is not 'meets the numbers'", /interval over days includes 0|\+0\.5 in both halves/.test(row) && !/meets the numbers/.test(row) && !/outlier-driven/.test(row), row);
   check("progress: robustness table prints median and interval", lines.some(l => /ROBUSTNESS/.test(l)) && lines.some(l => /^\s+even\s+median \+0\.00/.test(l)), lines.slice(-3).join("|"));
   // leave-coins-out: A and B carry the candidate (+5 each), C and D drag it (-1). Pooled it leads; without A+B it trails
   const eps2 = []; for (const [ci, c] of ["A-USD", "B-USD", "C-USD", "D-USD"].entries()) for (let i = 0; i < 40; i++) eps2.push({t: T0 + (i % 10) * 864e5 + i * 1000 + ci, prod: c, cand: i % 2 === 0, n: i % 2 === 0 ? (ci < 2 ? 5 : -1) : 0});
@@ -68,7 +68,7 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
   fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price", `${iso(9, 5)},${X},conf,100`].join("\n") + "\n");
   const out = run("hold.js", dir), l5 = (out.split("\n").find(l => /hold 5 min/.test(l)) || "").trim().split(/\s+/).join(" ");
-  check("hold: price 100 -> 103 within 5 min, fee 1.4: net +1.60", /^hold 5 min 1 1 \+1\.60 \+1\.60/.test(l5), l5);
+  check("hold: price 100 -> 103 within 5 min, fee 1.4: net +1.60", /^hold 5 min 1 \+1\.60 100%/.test(l5), l5);
   fs.rmSync(dir, {recursive: true, force: true});
 }
 // ---- features.js: no feature column may change when only the bars AFTER the flag change (a "range15" built from the next 15 minutes once leaked the future)

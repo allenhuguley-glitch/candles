@@ -22,4 +22,17 @@ function dayBootstrap(rows, inSet, iters = 1000, seed = 1) {
   if (out.length < iters / 2) return null; out.sort((a, b) => a - b);
   return {lo: out[Math.floor(out.length * 0.025)], hi: out[Math.floor(out.length * 0.975)]};
 }
-module.exports = {mean, median, meanWithoutTop, meanTrimmed, dayBootstrap, dayOf};
+/* What a trader actually lives on: expectancy, not hit rate. rows: [{t (ms), v (net % per trade)}].
+   expectancy = win% x average win - loss% x average loss (= the mean). payoff = average win / average loss. breakEvenWin = the win rate this payoff needs to break even.
+   profitFactor = gross wins / gross losses. kelly = the growth-optimal bet size as a share of capital (p - q/payoff; 0 when there is no edge, shown as a ceiling, never a size).
+   Where the profit comes from: days50 = how many of the winning days supply half of all winnings (small = a few lucky days; large = it recurs). A strategy may lose on most trades and still be fine,
+   so the question is whether the mean is above zero (interval over days) and whether the winners recur, not whether most trades win. */
+function expectancy(rows) {
+  const v = rows.map(r => r.v), W = v.filter(x => x > 0), Ls = v.filter(x => x <= 0), gw = W.reduce((a, b) => a + b, 0), gl = -Ls.reduce((a, b) => a + b, 0);
+  const aw = W.length ? gw / W.length : 0, al = Ls.length ? gl / Ls.length : 0, p = v.length ? W.length / v.length : 0, payoff = al > 0 ? aw / al : Infinity;
+  const day = new Map(); for (const r of rows) day.set(dayOf(r.t), (day.get(dayOf(r.t)) || 0) + r.v);
+  const pos = [...day.values()].filter(x => x > 0).sort((a, b) => b - a), tot = pos.reduce((a, b) => a + b, 0); let acc = 0, d50 = 0; for (const x of pos) { acc += x; d50++; if (acc >= tot / 2) break; }
+  return {n: v.length, win: p, avgWin: aw, avgLoss: al, payoff, expectancy: mean(v), profitFactor: gl > 0 ? gw / gl : Infinity, breakEvenWin: aw + al > 0 ? al / (aw + al) : NaN,
+    kelly: isFinite(payoff) && payoff > 0 ? Math.max(0, p - (1 - p) / payoff) : NaN, days50: d50, winDays: pos.length, days: day.size};
+}
+module.exports = {expectancy, mean, median, meanWithoutTop, meanTrimmed, dayBootstrap, dayOf};
