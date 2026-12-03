@@ -131,16 +131,19 @@ async function main() {
     replaying = true; health.backfills++;
     const away = lastSeenMs ? Math.min(600, Math.max(60, (Date.now() - lastSeenMs) / 1000 + 30)) : 600;
     const fetched = {}, all = [];
-    await Promise.all(cfg.coins.map(async prod => {
-      try { const list = (await fetchRecent(prod, away)).filter(x => x.id > (feed.lastId[prod] || 0)); fetched[prod] = list; for (const x of list) all.push(Object.assign({prod}, x)); }
-      catch (e) { log(`backfill skipped for ${prod}: ${e.message}`); }
-    }));
-    all.sort((a, b) => a.t - b.t || a.id - b.id);
-    replay(hours.enabled ? all.filter(x => hours.inWindow(x.t)) : all);               // trades from the break are never used, not even to warm up
-    const end = Date.now() / 1000; let next = Math.floor(lastTickT != null ? Math.max(lastTickT, all.length ? all[all.length - 1].t : 0) : end) + 1;
-    while (next <= end) { eng.tick(next, false); next++; }
-    lastTickT = end;
-    feed.resume(fetched); replaying = false;
+    try {
+      await Promise.all(cfg.coins.map(async prod => {
+        try { const list = (await fetchRecent(prod, away)).filter(x => x.id > (feed.lastId[prod] || 0)); fetched[prod] = list; for (const x of list) all.push(Object.assign({prod}, x)); }
+        catch (e) { log(`backfill skipped for ${prod}: ${e.message}`); }
+      }));
+      all.sort((a, b) => a.t - b.t || a.id - b.id);
+      replay(hours.enabled ? all.filter(x => hours.inWindow(x.t)) : all);               // trades from the break are never used, not even to warm up
+      const end = Date.now() / 1000; let next = Math.floor(lastTickT != null ? Math.max(lastTickT, all.length ? all[all.length - 1].t : 0) : end) + 1;
+      while (next <= end) { eng.tick(next, false); next++; }
+      lastTickT = end;
+    } finally {                                                          // a catch-up that throws (a full disk, a bug) must still end the replay and release the buffered live trades: otherwise the logger stays alive, keeps sending heartbeats and records nothing
+      try { feed.resume(fetched); } finally { replaying = false; }
+    }
     log(`Caught up: ${all.length} recent trades replayed${away > 120 ? ` (looked back ${Math.round(away / 60)} min)` : ""}.`);
     if (wakePush) { wakePush = false; pushNow("after sleep"); }
   }
@@ -199,6 +202,11 @@ async function main() {
   }
   process.on("SIGINT", () => shutdown("Ctrl+C")); process.on("SIGTERM", () => shutdown("Stop request"));
   process.on("unhandledRejection", e => log("problem (continuing): " + (e && e.message || e)));
+  process.on("uncaughtException", e => {                                // a synchronous throw (a failed log write on a full disk, a bug) would otherwise kill the process with nothing saved: save, push what exists, then exit
+    console.error("Unexpected error: " + (e && e.stack || e));
+    if (stopping) process.exit(1);
+    shutdown("Unexpected error").catch(() => process.exit(1));
+  });
 
   feed.connect(); feed.startWatchdog();
   log("Connecting to Coinbase...");
