@@ -1,0 +1,2 @@
+day,processed_at,delay_h,btc_close,btc_sma200,btc_ok,universe,entries,exits,open_after,src
+2026-12-02,2026-12-03T17:26:12.450Z,17.4,58856.59,71282.7,0,355,0,0,0,close
