@@ -3,5 +3,5 @@
   "private": true,
   "description": "Coin Candles flag logger and paper trader (Node 22+, no dependencies)",
   "engines": {"node": ">=22"},
-  "scripts": {"start": "node logger.js", "check": "node logger.js --check", "test:browser": "node test/dump.js && node test/rank.js", "test": "node test/sim.js && node test/logsbranch.js && node test/scorecard.js && node test/fixes.js && node test/single.js && node test/spread.js && node test/notify.js && node test/replays.js && node test/dumplog.js"}
+  "scripts": {"start": "node logger.js", "check": "node logger.js --check", "test:browser": "node test/dump.js && node test/rank.js && node test/chips.js", "test": "node test/sim.js && node test/logsbranch.js && node test/scorecard.js && node test/fixes.js && node test/single.js && node test/spread.js && node test/notify.js && node test/replays.js && node test/dumplog.js"}
 }

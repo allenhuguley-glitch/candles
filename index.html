@@ -193,11 +193,11 @@ nav button span{display:block;font-size:calc(20px*var(--ts));line-height:1.1}
 nav button.on{color:var(--accent)}
 
 /* settings sheet */
-#sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
-#sheet.open{display:flex}
-#sheet .in{background:var(--card);width:100%;max-height:90dvh;overflow:auto;border-radius:18px 18px 0 0;
+#sheet,#notes{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:none;align-items:flex-end}
+#sheet.open,#notes.open{display:flex} #notes{z-index:60}
+#sheet .in,#notes .in{background:var(--card);width:100%;max-height:90dvh;overflow:auto;border-radius:18px 18px 0 0;
   padding:16px 16px calc(24px + env(safe-area-inset-bottom))}
-#sheet h3{margin:0 0 12px}
+#sheet h3,#notes h3{margin:0 0 12px} #notes p{margin:0 0 10px;font-size:calc(14px*var(--ts));line-height:1.4}
 #sheet h4{margin:14px 0 8px;font-size:calc(12px*var(--ts));letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 #sheet .fld{margin-bottom:12px}
 .note{font-size:calc(12px*var(--ts));color:var(--dim);margin-top:8px}
@@ -215,7 +215,7 @@ nav button.on{color:var(--accent)}
   <h1>Coin Candles <span class="dim" style="font-weight:500">· paper</span> <span class="ver" id="ver"></span></h1>
   <button class="iconbtn" id="gear" aria-label="Settings">⚙︎</button>
 </header>
-<div id="strip"></div>
+<div id="strip" hidden></div>
 
 <main>
   <div id="banner" class="banner"></div>
@@ -297,6 +297,8 @@ nav button.on{color:var(--accent)}
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
 
+<div id="notes"><div class="in"><h3>Release notes</h3><div id="n-body"></div><div class="btns"><button class="btn buy" id="n-close">Close</button></div></div></div>
+
 <div id="sheet" role="dialog" aria-modal="true"><div class="in">
   <h3>Settings</h3>
   <div class="fld"><label class="f" for="s-coins">Coins to watch (up to 6). Coinbase by default; prefix <b>bus:</b> for Binance.US, e.g. <b>BTC-USD bus:BTC-USD</b></label>
@@ -336,7 +338,10 @@ nav button.on{color:var(--accent)}
     <select id="s-awake"><option value="0">No</option><option value="1">Yes</option></select></div>
   <div class="fld"><label class="f" for="s-vib">Vibrate on DUMP (Android)</label>
     <select id="s-vib"><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="fld"><label class="f" for="s-chips">Coin chips across the top</label>
+    <select id="s-chips"><option value="0">Hidden (all coins always shown)</option><option value="1">Shown (tap a chip to hide or show a coin)</option></select></div>
   <p class="note" id="s-ver"></p>
+  <button class="btn ghost" id="s-notes" style="width:100%;min-height:44px;margin-bottom:8px">Release notes</button>
   <div class="btns"><button class="btn ghost" id="s-cancel">Cancel</button><button class="btn buy" id="s-save">Save</button></div>
   <p class="note">Defaults: Coinbase Intro tier 0.90% taker / 0.50% maker. Binance.US reportedly cut spot fees to about 0% maker / 0.02% taker in April 2026;
     check your own account's fee page and edit the numbers here if they differ. Binance.US does not list every coin (for example VVV and ELSA).
@@ -360,10 +365,11 @@ const BN_INT  = {60: "1m", 300: "5m", 900: "15m", 3600: "1h", 21600: "6h", 86400
 const KEY     = {settings: "cc.settings.v1", trades: "cc.trades.v1", orders: "cc.orders.v1", flags: "cc.flags.v1"};
 const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}};
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
-                  fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true,
+                  fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true, chips: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.8.0", APP_DATE = "2026-12-03";
-const APP_NOTES = ["2.8.0: New Rank tab: one vertical list of every watched coin with a single 35 second lean meter each, sorted strongest buying first (selling coins fall to the bottom). Tap a top chip to hide a coin there.",
+const APP_VERSION = "2.9.0", APP_DATE = "2026-12-03";
+const APP_NOTES = ["2.9.0: The coin chips across the top are hidden by default and every coin always shows. Settings has a \"Coin chips across the top\" option to bring them back (and per-tab hide/show). The release notes moved to their own button in Settings.",
+                  "2.8.0: New Rank tab: one vertical list of every watched coin with a single 35 second lean meter each, sorted strongest buying first (selling coins fall to the bottom). Tap a top chip to hide a coin there.",
                   "2.7.2: The Slow tab (5 min / 15 min / 1 hour meters) is hidden from the bottom bar. Its code is still in the app, so nothing else changes; the Building meter on the Meters tab and the logs are untouched.",
                   "2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
                    "2.7.0: DUMP flag with vibration. A quick, heavy sell-off (the mirror of a pump: last 8 trades at least 70% sells within 20 s, price down at least 0.7x the coin's usual jump scale and at least 0.7%, plus heavy volume) shows a red DUMP badge on the coin chip and the Meters page and vibrates the phone (Settings: Vibrate on DUMP). Android Chrome only: iPhone Safari does not allow web pages to vibrate, so there it is the red badge only. Not saved to the flag log, only live trades trigger it",
@@ -1408,15 +1414,16 @@ function renderSlow() {
 // Chip visibility is per window (Charts / Ticker / Meters / Slow): tap a top chip to show or hide that coin in the current window.
 // Only applies with 2+ coins, and the last visible coin can't be hidden. Remembered between visits.
 const hiddenBy = store.get("cc_hidden", {});
-const vis = (p, tab) => cfg.products.length < 2 || !(hiddenBy[tab || activeTab] || []).includes(p);
+const vis = (p, tab) => !cfg.chips || cfg.products.length < 2 || !(hiddenBy[tab || activeTab] || []).includes(p);      // with the chips hidden (the default) every coin always shows
 function toggleVis(p) {
-  if (cfg.products.length < 2 || !["charts", "log", "meters", "slow", "rank"].includes(activeTab)) return;
+  if (!cfg.chips || cfg.products.length < 2 || !["charts", "log", "meters", "slow", "rank"].includes(activeTab)) return;
   const h = new Set(hiddenBy[activeTab] || []);
   if (h.has(p)) h.delete(p); else if (cfg.products.filter(c => !h.has(c)).length > 1) h.add(p); else return banner("At least one coin must stay visible");
   hiddenBy[activeTab] = [...h]; store.set("cc_hidden", hiddenBy);
   dirty.strip = dirty.charts = dirty.log = dirty.board = true; paint();
 }
 function renderStrip() {
+  $("#strip").hidden = !cfg.chips; if (!cfg.chips) { $("#strip").innerHTML = ""; return; }
   $("#strip").innerHTML = cfg.products.map(p => {
     const st = S[p], bars = st.bars, first = bars.length ? bars[Math.max(0, bars.length - cfg.candles)].o : null;
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
@@ -1656,7 +1663,11 @@ $("#f-all").onclick = () => { sigOnly = false; setSigUI(); $("#f-all").classList
 $("#f-sig").onclick = () => { sigOnly = true; setSigUI(); $("#f-sig").classList.add("on"); $("#f-all").classList.remove("on"); renderLog(); };
 $("#ver").textContent = "v" + APP_VERSION;
 $("#ver").title = "Version " + APP_VERSION + " · " + APP_DATE;
-$("#s-ver").innerHTML = `<b>Version ${APP_VERSION}</b> (${APP_DATE})<br>` + APP_NOTES.map(esc).join("<br>");
+$("#s-ver").innerHTML = `<b>Version ${APP_VERSION}</b> (${APP_DATE})`;
+$("#n-body").innerHTML = `<p><b>Version ${APP_VERSION}</b> (${APP_DATE})</p>` + APP_NOTES.map(n => `<p>${esc(n)}</p>`).join("");
+$("#s-notes").onclick = () => $("#notes").classList.add("open");
+$("#n-close").onclick = () => $("#notes").classList.remove("open");
+$("#notes").addEventListener("click", e => { if (e.target.id === "notes") $("#notes").classList.remove("open"); });
 $$("#sigKinds button").forEach(b => b.onclick = () => { const k = b.dataset.k; sigKinds.has(k) ? sigKinds.delete(k) : sigKinds.add(k); b.classList.toggle("on", sigKinds.has(k)); renderLog(); });
 $("#coinFilter").onclick = e => { const b = e.target.closest("button"); if (!b) return; coinSel = b.dataset.c || null; renderLog(); };
 $("#f-clear").onclick = () => { logLines.length = 0; renderLog(); };
@@ -1699,7 +1710,7 @@ function fillSettings() {
   $("#s-ft-cb").value = cfg.fees.cb.taker; $("#s-fm-cb").value = cfg.fees.cb.maker;
   $("#s-ft-bus").value = cfg.fees.bus.taker; $("#s-fm-bus").value = cfg.fees.bus.maker;
   $("#s-spend").value = cfg.spend; $("#s-target").value = cfg.target;
-  $("#s-fit").value = cfg.fit; $("#s-theme").value = cfg.theme; $("#s-text").value = cfg.textSize || "large"; $("#s-awake").value = cfg.keepAwake ? "1" : "0"; $("#s-vib").value = cfg.vibrate === false ? "0" : "1";
+  $("#s-fit").value = cfg.fit; $("#s-theme").value = cfg.theme; $("#s-text").value = cfg.textSize || "large"; $("#s-awake").value = cfg.keepAwake ? "1" : "0"; $("#s-chips").value = cfg.chips ? "1" : "0"; $("#s-vib").value = cfg.vibrate === false ? "0" : "1";
 }
 $("#gear").onclick = () => { fillSettings(); $("#sheet").classList.add("open"); };
 $("#s-cancel").onclick = () => $("#sheet").classList.remove("open");
@@ -1721,7 +1732,7 @@ $("#s-save").onclick = () => {
   if (!(spend > 0) || !(target > 0)) return alert("Trade size and profit target must be greater than 0");
   const oldProducts = cfg.products.join(), changedIv = iv !== cfg.interval;
   Object.assign(cfg, {products: prods, interval: iv, candles: n, fees: f, spend, target, fit: $("#s-fit").value,
-                      theme: $("#s-theme").value, textSize: $("#s-text").value, keepAwake: $("#s-awake").value === "1", vibrate: $("#s-vib").value === "1"});
+                      theme: $("#s-theme").value, textSize: $("#s-text").value, keepAwake: $("#s-awake").value === "1", vibrate: $("#s-vib").value === "1", chips: $("#s-chips").value === "1"});
   store.set(KEY.settings, cfg); applyTheme(); applyTextSize(); applyAwake();
   if (changedIv) for (const k of Object.keys(S)) S[k].bars = [];
   ensureState(); buildCharts(); buildChips();
