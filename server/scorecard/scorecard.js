@@ -16,8 +16,11 @@ if (!dir || !fs.existsSync(dir)) { console.error("Usage: node scorecard.js <logs
 const here = __dirname;
 const OUT = opt("--out", path.join(here, "scorecard-report.md"));
 const HIST = opt("--history", path.join(here, "score-history.csv"));
-const FEE = +opt("--fee", 1.4);            // round trip %, taker in + maker out
-const CUR = {target: 3, stop: 2, taker: 0.9, maker: 0.5};
+// Fees and paper settings come from config.json + config.local.json, like the run hours below, so changing them there does not make the scorecard misjudge every trade.
+const CFG = (() => { const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(here, "..", f), "utf8")); } catch (e) { return {}; } }, b = rd("config.json"), l = rd("config.local.json"); return {fees: Object.assign({}, b.fees, l.fees), paper: Object.assign({}, b.paper, l.paper)}; })();
+const CUR = {target: CFG.paper.targetPct == null ? 3 : +CFG.paper.targetPct, stop: CFG.paper.stopPct == null ? 2 : +CFG.paper.stopPct, taker: CFG.fees.taker == null ? 0.9 : +CFG.fees.taker, maker: CFG.fees.maker == null ? 0.5 : +CFG.fees.maker};
+const FEE = +opt("--fee", CUR.taker + CUR.maker);            // round trip %, taker in + maker out (--fee overrides)
+const minOf = a => { let m = Infinity; for (const x of a) if (x < m) m = x; return m; }, maxOf = a => { let m = -Infinity; for (const x of a) if (x > m) m = x; return m; };   // Math.min(...a) throws on very long arrays
 
 // ---------------------------------------------------------------- helpers
 const readCsv = f => {
@@ -83,7 +86,7 @@ const lanes = [...new Set(trades.map(t => t.lane))];
 const mins = minRows.map(r => ({t: T(r.time_utc), prod: r.prod, o: n(r.open), h: n(r.high), l: n(r.low), c: n(r.close), tr: n(r.trades), bp: n(r.buy_pct), fast: n(r.fast), bld: n(r.building)})).filter(r => Number.isFinite(r.t));
 const byProd = {}; for (const m of mins) (byProd[m.prod] = byProd[m.prod] || {})[m.t] = m;
 const seenM = new Set(); let minDupes = 0; for (const r of minRows) { const k = r.time_utc + "|" + r.prod; if (seenM.has(k)) minDupes++; else seenM.add(k); }
-const tMin = mins.length ? Math.min(...mins.map(m => m.t)) : null, tMax = mins.length ? Math.max(...mins.map(m => m.t)) : null;
+const tMin = mins.length ? minOf(mins.map(m => m.t)) : null, tMax = mins.length ? maxOf(mins.map(m => m.t)) : null;
 const spanMin = tMin == null ? 0 : winMinutes(tMin, tMax);
 const btc = byProd["BTC-USD"] || {};
 const btcTimes = Object.keys(btc).map(Number).sort((a, b) => a - b);
@@ -206,12 +209,11 @@ let commits = [];
 try { commits = execFileSync("git", ["-C", dir, "log", "--format=%ct"], {stdio: ["ignore", "pipe", "ignore"]}).toString().trim().split("\n").filter(Boolean).map(Number).sort((a, b) => a - b); } catch (e) { commits = []; }
 const gaps = commits.slice(1).map((t, i) => (t - commits[i]) / 60);
 add("Operations", "O1", "Push cadence", 1, "median minutes between commits (git log); 100 at <=20 min, 0 at >=90; needs 6 commits", 6, commits.length, () => med(gaps), v => lin(v, 90, 20), v => f2(v, 0) + " min");
-const OK_FILES = /^(missed-moves\.csv|near-misses\.csv|rules-history\.csv|flags\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|paper-trades\.csv|minute-\d{4}-\d{2}-\d{2}\.csv|summary\.md|README\.md|\.gitignore|\.git|\.state)$/;
-const stray = files.filter(f => !OK_FILES.test(f));
+const {LOG_FILE} = require("../logstore"), stray = files.filter(f => !LOG_FILE.test(f) && !/^(\.git|\.state)$/.test(f));      // the same list the logger uses, so a new log file cannot drift out of it
 add("Operations", "O2", "Stray files in the logs folder", 2, "count of entries other than missed-moves.csv, near-misses.csv, rules-history.csv, flags.csv, flags-open.csv, signals.csv, heartbeat.csv, paper-trades.csv, minute-*.csv, summary.md, README.md, .gitignore; 0 = 100, 5+ = 0; always counts", 0, 1, () => stray.length, v => lin(v, 5, 0), v => v + (stray.length ? " (" + stray.join(", ") + ")" : ""));
 let sumAge = null; try { const s = fs.readFileSync(path.join(dir, "summary.md"), "utf8").match(/Updated (\S+Z)/); if (s && tMax != null) sumAge = (T(s[1]) - (tMax + 60)) / 60; } catch (e) {}
 add("Operations", "O3", "Summary freshness", 1, "minutes between the last minute row and summary.md 'Updated' stamp (absolute); 100 at <=20, 0 at >=120", 0, sumAge == null ? 0 : 1, () => Math.abs(sumAge), v => lin(v, 120, 20), v => f2(v, 0) + " min");
-const incons = trades.filter(t => { if (t.gross == null || t.net == null || t.fin == null) return true; const cost = t.fin / 0.009; return Math.abs(t.net - (t.gross - (t.fin + t.fout) / cost * 100)) > 0.05 || !(t.xt >= t.et); });
+const incons = trades.filter(t => { if (t.gross == null || t.net == null || t.fin == null) return true; const cost = t.fin / (CUR.taker / 100); return Math.abs(t.net - (t.gross - (t.fin + t.fout) / cost * 100)) > 0.05 || !(t.xt >= t.et); });
 add("Operations", "O4", "Paper-trade row consistency", 1, "share of trades where net_pct = gross_pct - fees/cost (+/-0.05) and exit >= entry; 0 pts at 90%, 100 at 100%; needs 5", 5, trades.length, () => 1 - incons.length / trades.length, v => lin(v, 0.9, 1), pc);
 
 // ---------------------------------------------------------------- newer logs: flags-open.csv, signals.csv, heartbeat.csv
@@ -236,7 +238,7 @@ add("Execution", "X4", "Spread at flag time", 2, "median spread_pct (ask/bid - 1
 const oldOpen = openRows.filter(r => r.live && r.t < (tMax || 0) + 60 - 20 * 60), outKeys = new Set(flags.map(fKey));
 add("Execution", "X5", "Flags that reach their outcome row", 2, "live flags in flags-open.csv older than 20 min that also have a finished row in flags.csv; 0 pts at 80%, 100 at 100%; needs 10", 10, oldOpen.length,
   () => oldOpen.filter(r => outKeys.has(r.key)).length / oldOpen.length, v => lin(v, 0.8, 1), pc);
-const entKeys = new Set(entered.map(r => r.trade_key)), sigStart = Math.min(...sigCsv.rows.map(r => T(r.time_utc)).filter(Number.isFinite));
+const entKeys = new Set(entered.map(r => r.trade_key)), sigStart = minOf(sigCsv.rows.map(r => T(r.time_utc)).filter(Number.isFinite));
 const flagTrades = trades.filter(t => t.lane !== "control" && t.et >= sigStart - 5);          // only trades from after the signal log began
 add("Data quality", "Q7", "Paper trades join to a logged signal", 1, "share of non-control rows in paper-trades.csv (entered after signals.csv began) whose prod|entry_utc matches an entered row in signals.csv; 0 pts at 90%, 100 at 100%; needs 5 trades", 5,
   flagTrades.length, () => flagTrades.filter(t => entKeys.has(t.prod + "|" + isoS(t.et))).length / flagTrades.length, v => lin(v, 0.9, 1), pc);

@@ -90,7 +90,7 @@ function createPaper(cfg, eng, hooks = {}) {
       const ln = lanes[L.id];
       for (let i = ln.pend.length - 1; i >= 0; i--) {
         const pd = ln.pend[i];
-        if (pd.prod !== prod || !live || tk.t < pd.signalT + P.entryDelayS) continue;
+        if (pd.prod !== prod || !live || tk.t < pd.signalT + P.entryDelayS || tk.t - pd.signalT > P.entryMaxWaitS) continue;     // too late: the tick expires it as missed
         ln.pend.splice(i, 1); enter(L, ln, pd, tk);
       }
       const pos = ln.pos[prod]; if (!pos) continue;
@@ -115,7 +115,7 @@ function createPaper(cfg, eng, hooks = {}) {
     if (live && P.controlEveryMin > 0 && (!hooks.entriesOpen || hooks.entriesOpen(now))) {                  // control lane: a buy per coin every controlEveryMin minutes, staggered, no signal
       // Control buys only coins that flagged within the last controlPoolH hours, so it faces the same coins and markets as the flag lanes
       // (a quiet coin like BTC can never reach +3% and would only add fee drag to the comparison).
-      if (!seeded) { seeded = true; for (const e of (eng.recentKeys ? eng.recentKeys() : [])) flagSeen[e.prod] = Math.max(flagSeen[e.prod] || 0, e.w / 1000); }
+      if (!seeded) { seeded = true; for (const e of (eng.recentKeys ? eng.recentKeys() : [])) if (e.lvl === "early" || e.lvl === "conf") flagSeen[e.prod] = Math.max(flagSeen[e.prod] || 0, e.w / 1000); }
       const L = LANES[LANES.length - 1], prods = Object.keys(eng.S).filter(p => flagSeen[p] && now - flagSeen[p] <= P.controlPoolH * 3600);
       prods.forEach((prod, i) => {
         if (nextControl[prod] == null) nextControl[prod] = now + (i + 1) * (P.controlEveryMin * 60 / (prods.length + 1));

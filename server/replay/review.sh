@@ -7,6 +7,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="${1:-${TMPDIR:-/tmp}/candles-review-logs}"
 cd "$ROOT"
 git fetch -q --depth=1 origin +logs:refs/remotes/origin/logs
+case "$OUT" in ""|"/"|"$HOME"|"$HOME/"|".") echo "Refusing to empty $OUT: give a dedicated folder." >&2; exit 1;; esac
 rm -rf "$OUT"; mkdir -p "$OUT"
 git archive origin/logs | tar -x -C "$OUT"
 {

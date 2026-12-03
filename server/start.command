@@ -9,8 +9,7 @@ fi
 if git pull --ff-only >/dev/null 2>&1; then echo "Code is up to date."
 elif ! git diff --quiet -- server/config.json 2>/dev/null; then
   # a hand edit of config.json blocks the update: keep a copy, put the original back, and try again
-  cp server/config.json server/config.edited.txt
-  git checkout -- server/config.json
+  cp server/config.json server/config.edited.txt && git checkout -- server/config.json
   if git pull --ff-only >/dev/null 2>&1; then
     echo "Code is up to date. Your edit of server/config.json was blocking the update: it is saved as server/config.edited.txt."
     echo "To change your coins, put them in server/config.local.json instead (see server/README.md)."

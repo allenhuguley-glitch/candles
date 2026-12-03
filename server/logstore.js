@@ -143,7 +143,8 @@ function createStore(cfg, log) {
   // one row per flag per lane: bought, blocked (and why), missed, or found by a backfill. Join to flags.csv on time_utc + prod + flag.
   function appendSignal(s) {
     const f = ensureHead("signals.csv", SIGNAL_HEAD);
-    fs.appendFileSync(f, [iso(s.signalT), s.prod, s.lvl, s.lane, s.group, s.result, s.reason || "", num(s.flagPx), fix(s.bl, 2), fix(s.btcBl, 2),
+    uniq(4)(f, [iso(s.signalT), s.prod, s.lvl, s.lane,   // key: time, coin, flag, lane: a replayed flag or a restart that re-enters a pending signal must not add a second row
+      s.group, s.result, s.reason || "", num(s.flagPx), fix(s.bl, 2), fix(s.btcBl, 2),
       s.entryT ? iso(s.entryT) : "", num(s.entryPx), num(s.bid), num(s.ask), spread(s.bid, s.ask), s.delayS == null ? "" : fix(s.delayS, 1), s.slipPct == null ? "" : fix(s.slipPct, 3),
       s.entryT ? s.prod + "|" + iso(s.entryT) : "", s.rules || RULES].join(",") + "\n");
     dirtyFiles = true;
@@ -280,4 +281,4 @@ function createStore(cfg, log) {
   return {dir, appendMove, appendDump, appendNear, appendOpen, appendSignal, appendBeat, appendFlag, appendTrade, appendRules, rules: RULES, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
 }
 
-module.exports = {acquireLock, createStore, git, iso, expand};
+module.exports = {acquireLock, createStore, git, iso, expand, LOG_FILE};

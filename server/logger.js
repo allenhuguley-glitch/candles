@@ -50,7 +50,7 @@ async function check(cfg) {
     f.connect(); setTimeout(() => { f.stop(); add("Live feed", n > 0, `${n} live trades in 8 seconds`); res(); }, 8000);
   });
   add("Rules registry", !cfg.rulesInfo.problems.length, cfg.rulesInfo.problems.join("; ") || `set ${cfg.rulesSet} (${cfg.rulesInfo.components})`);
-  const store = createStore(cfg, log); add("Logs folder", true, store.dir);
+  let store; try { store = createStore(cfg, log); add("Logs folder", true, store.dir); } catch (e) { add("Logs folder", false, e.message); console.log("\nSomething needs fixing (see FAIL lines above)."); process.exit(1); }
   if (cfg.push) {
     const r = await store.ensureRepo(root); add("GitHub logs branch", r.ok, r.note || `branch '${cfg.logsBranch}' ready`);
     if (r.ok) { const p = await git(store.dir, ["push", "--dry-run", "origin", cfg.logsBranch]); add("GitHub push permission", p.ok, p.ok ? "" : p.err.split("\n").slice(-2).join(" ")); }
@@ -113,7 +113,7 @@ async function main() {
   // ---- feed, backfill, ticks ----
   let wakePush = false, replaying = true, lastTickT = saved && saved.lastTickT ? saved.lastTickT : null, lastSeenMs = saved && saved.lastSeenMs ? saved.lastSeenMs : null, stopping = false;
   const feed = createFeed(cfg.coins, {
-    onTrade: (prod, tk) => { lastSeenMs = Date.now(); if (!hours.inWindow(tk.t)) return; tradeN[prod] = (tradeN[prod] || 0) + 1; if (prod === "BTC-USD") { btcLastMs = lastSeenMs; btcWarned = false; } eng.ingest(prod, tk, true); },
+    onTrade: (prod, tk) => { if (!hours.inWindow(tk.t)) return; lastSeenMs = Date.now(); tradeN[prod] = (tradeN[prod] || 0) + 1; if (prod === "BTC-USD") { btcLastMs = lastSeenMs; btcWarned = false; } eng.ingest(prod, tk, true); },
     onConnected: () => queueBackfill(),
     onDown: () => { replaying = true; health.reconnects++; },
   }, log);
