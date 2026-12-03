@@ -14,7 +14,7 @@
    Limits: only coins listed today are in the data (survivorship bias flatters every long strategy and a "buy the winners" idea most); no spread or slippage beyond the fee. */
 const fs = require("fs"), path = require("path"), {expectancy, dayBootstrap, mean, rng} = require("./stats");
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const dir = argv[0], FEE = +opt("--fee", 1.4), SIMS = +opt("--sims", 1000), FROM = Date.parse(opt("--from", "2021-01-01")), TO = Date.parse(opt("--to", "2100-01-01")), DELAY = +opt("--delay", 0), ONLY = opt("--only", ""), SLOTS = +opt("--slots", 0), UNIV = +opt("--universe", 30), MINROWS = +opt("--min-days", 250), TRIALS = 10;
+const dir = argv[0], FEE = +opt("--fee", 1.4), SIMS = +opt("--sims", 1000), FROM = Date.parse(opt("--from", "2021-01-01")), TO = Date.parse(opt("--to", "2100-01-01")), DELAY = +opt("--delay", 0), ONLY = opt("--only", ""), SLOTS = +opt("--slots", 0), UNIV = +opt("--universe", 30), MINROWS = +opt("--min-days", 250), TRIALS = +opt("--trials", 170);
 if (!dir || !fs.existsSync(dir)) { console.error("usage: node trend.js <daily candles folder> [--fee 1.4] [--sims 1000] [--from 2021-01-01] [--min-days 250]"); process.exit(1); }
 const D = {};
 for (const f of fs.readdirSync(dir).filter(n => /-USD\.csv$/.test(n))) {
@@ -32,9 +32,9 @@ for (const [A, B] of [[20, 10], [55, 20]]) RULES.push({name: `Donchian ${A}/${B}
 for (const r of RULES.slice()) RULES.push({name: r.name + " + BTC>200d", f: r.f, filter: true});
 function positions(a, rule) { const raw = new Uint8Array(a.length); let p = 0; for (let i = 0; i < a.length; i++) { let want = rule.f(a, i, p); if (rule.filter) { const ok = btcOk.get(a[i].t); if (!ok) want = false; } p = want ? 1 : 0; raw[i] = p; } if (!DELAY) return raw; const pos = new Uint8Array(a.length); for (let i = DELAY; i < a.length; i++) pos[i] = raw[i - DELAY]; return pos; }
 function trades(rule) {
-  const out = [];
+  const out = [];   // a position still open on the last candle is closed (marked) there, with its exit fee
   for (const c of coins) { const a = D[c], pos = positions(a, rule); let e = -1;
-    for (let i = 0; i < a.length; i++) { if (pos[i] && e < 0) e = i; if (e >= 0 && (!pos[i] || i === a.length - 1) && (!pos[i] || false)) { if (a[e].t >= FROM && a[i].t <= TO) out.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, e}); e = -1; } } }
+    for (let i = 0; i < a.length; i++) { if (pos[i] && e < 0) e = i; if (e >= 0 && (!pos[i] || i === a.length - 1)) { if (a[e].t >= FROM && a[i].t <= TO) out.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, e, open: !!pos[i]}); e = -1; } } }
   return out.sort((x, y) => x.t - y.t);
 }
 function portfolio(rule) {
@@ -51,9 +51,9 @@ function stats(series) {
   return {cagr: (Math.pow(eq, 1 / yrs) - 1) * 100, dd: dd * 100, sharpe: sd ? m / sd * Math.sqrt(365) : 0, yr, total: (eq - 1) * 100};
 }
 // ---- small account: K slots, liquidity-ranked universe ----------------------------------------------------------------
-function slotSim(rule, K, M) {
+function slotSim(rule, K, M) {   // dv[c][i] = mean dollar volume of the 30 days BEFORE day i (day i's own volume is not known at its open)
   const pos = {}, idx = {}, dv = {}, T = new Set();
-  for (const c of coins) { const a = D[c]; pos[c] = positions(a, rule); idx[c] = new Map(a.map((r, i) => [r.t, i])); const d = new Float64Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { s += a[i].c * a[i].v; if (i >= 30) s -= a[i - 30].c * a[i - 30].v; d[i] = i >= 29 ? s / 30 : NaN; } dv[c] = d; for (const r of a) T.add(r.t); }
+  for (const c of coins) { const a = D[c]; pos[c] = positions(a, rule); idx[c] = new Map(a.map((r, i) => [r.t, i])); const d = new Float64Array(a.length); let s = 0; for (let i = 0; i < a.length; i++) { d[i] = i >= 30 ? s / 30 : NaN; s += a[i].c * a[i].v; if (i >= 30) s -= a[i - 30].c * a[i - 30].v; } dv[c] = d; for (const r of a) T.add(r.t); }
   const days = [...T].sort((x, y) => x - y), held = new Map(), trs = [], ser = [];
   for (const t of days) {
     if (t < FROM || t > TO) continue;
@@ -65,6 +65,7 @@ function slotSim(rule, K, M) {
       for (const [c, i] of cand.filter(x => top.has(x[0])).sort((x, y) => y[2] - x[2])) { if (held.size >= K) break; held.set(c, i); cost += FEE / 200; } }
     ser.push([t, (ret - cost) / K]);
   }
+  for (const [c, e] of held) { const a = D[c], i = a.length - 1; if (a[i].t <= TO) trs.push({t: a[i].t, prod: c, v: (a[i].c / a[e].c - 1) * 100 - FEE, days: i - e, open: true}); }   // still held at the end: marked at the last close, with the exit fee
   return {trs, ser};
 }
 const btcSeries = BTC.slice(1).map((r, i) => [r.t, r.c / BTC[i].c - 1]).filter(x => x[0] >= FROM && x[0] <= TO), f2 = v => (v >= 0 ? "+" : "") + v.toFixed(2), f0 = v => (v >= 0 ? "+" : "") + v.toFixed(0);

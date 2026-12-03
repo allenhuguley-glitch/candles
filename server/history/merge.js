@@ -6,6 +6,8 @@
 const fs = require("fs"), path = require("path");
 const [into, ...ins] = process.argv.slice(2);
 if (!into || !ins.length) { console.error("usage: node merge.js <into folder> <backfill folder> [...]"); process.exit(1); }
+const R = x => path.resolve(x), within = (a, b) => { const r = path.relative(a, b); return r === "" || (!r.startsWith("..") && !path.isAbsolute(r)); };   // b is a, or inside a
+for (const d of ins) if (within(R(d), R(into)) || within(R(into), R(d))) { console.error(`refusing: "${into}" and input "${d}" overlap (the destination is wiped first)`); process.exit(1); }
 fs.rmSync(into, {recursive: true, force: true}); fs.mkdirSync(into, {recursive: true});
 const files = new Map();                                       // name -> {head, rows}
 for (const d of ins) for (const f of fs.readdirSync(d).filter(n => /\.csv$/.test(n) && !/^(rules-history|heartbeat|signals|paper-trades)/.test(n))) {
