@@ -17,6 +17,7 @@ const rulesReg = require("./rules");
 const hoursMod = require("./hours");
 const {createNotifier} = require("./notify");
 const {createDonchian} = require("./donchian");
+const {createBook} = require("./book");
 
 const argv = process.argv.slice(2), has = f => argv.includes(f), val = f => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : null; };
 const ts = () => new Date().toISOString().slice(11, 19) + "Z";
@@ -198,10 +199,13 @@ async function main() {
   const dc = createDonchian(cfg, {dir: store.dir, log, getJson}), dcTimer = setInterval(() => dc.maybeRun().catch(e => log("donchian: " + e.message)), 300000);
   setTimeout(() => dc.maybeRun().catch(e => log("donchian: " + e.message)), 30000);
 
+  // Order-book depth, once a minute inside the run hours (book.js): the data for the three-candle prediction test
+  const bk = createBook(cfg, {dir: store.dir, log, getJson}), bookTimer = setInterval(() => { if (hours.inWindow(Date.now() / 1000)) bk.snap().catch(e => log("book: " + e.message)); }, 1000);
+
   async function shutdown(sig) {
     if (stopping) process.exit(1);
     stopping = true; console.log(`\n${sig} received: saving and pushing...`);
-    clearInterval(tickTimer); clearInterval(stateTimer); clearInterval(pushTimer); clearInterval(statusTimer); clearInterval(dcTimer); feed.stop(); eng.flush();
+    clearInterval(tickTimer); clearInterval(stateTimer); clearInterval(pushTimer); clearInterval(statusTimer); clearInterval(dcTimer); clearInterval(bookTimer); feed.stop(); eng.flush();
     await Promise.race([pushNow("final"), new Promise(r => setTimeout(r, 30000))]);
     log("Stopped. Safe to close this window."); process.exit(0);
   }
