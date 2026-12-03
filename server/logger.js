@@ -93,7 +93,8 @@ async function main() {
       store.appendOpen(e);
       if (paper) paper.onFlag(e, live);
     },
-    onFlagDone: e => (e.move ? store.appendMove(e) : e.near ? store.appendNear(e) : store.appendFlag(e)),
+    onDump: (e, live) => { if (live) log(`DUMP ${e.prod} ▼ ${pctS(e.mv)} at $${fmtP(e.p)} · ${e.sell}% sells (logged to dumps.csv, not traded)`); },
+    onFlagDone: e => (e.dump ? store.appendDump(e) : e.move ? store.appendMove(e) : e.near ? store.appendNear(e) : store.appendFlag(e)),
     onMinute: r => store.appendMinute(r),
     onTrade: (prod, tk, live) => { if (paper) paper.onTrade(prod, tk, live); },
     onTick: (now, live) => { if (paper) paper.onTick(now, live); },

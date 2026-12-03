@@ -19,7 +19,7 @@ const CUE_ON = -0.30, CUE_OFF = -0.15;                       // Building "bearis
 const FL_H = [60, 300, 900], FL_GAP = 600, DEDUP_S = 30;     // outcome horizons (s), feed-gap limit (s), duplicate window (s)
 
 function newState(prod) {
-  return {prod, price: null, bid: 0, ask: 0, first: null, lastT: -1e9, flow: [], tape: [], hist: [], p5: [], mins: [], lean: {}, pump: {}, bar: null, fastNow: null, buildNow: null};
+  return {prod, price: null, bid: 0, ask: 0, first: null, lastT: -1e9, flow: [], tape: [], hist: [], p5: [], mins: [], lean: {}, pump: {}, bar: null, fastNow: null, buildNow: null, dump: null};
 }
 
 function createEngine(hooks = {}) {
@@ -76,6 +76,32 @@ function createEngine(hooks = {}) {
     if (realConf) mark("conf");
     if (!realEarly && !realConf) nearCheck(st, now, live, a, mv, buys / tot, J, vs, hi);
   }
+  // ---- DUMP log: the app's DUMP flag (index.html dumpCheck), logged with the same 1/5/15-minute outcomes. Log only: no paper trade, no flag-rule change, so not in PARAMS.
+  // Mirror of Confirmed: the last 8 trades span at most 20 s, at least 70% sells by size, price down at least 0.7x the coin's usual jump scale (and at least 0.7%), heavy volume.
+  // Outcomes are measured like a flag's (change from the flag price), so a DUMP that keeps falling reads negative. off_hi/off_lo: where price sat in its last 5 minutes at the flag.
+  function dumpCheck(st, now, live) {
+    const tp = st.tape; if (tp.length < 28) return;
+    const a = tp.slice(-8), mv = 1 - a[7].p / a[0].p;
+    if (mv < PUMP_FLOOR * PUMP_CONF || a[7].t - a[0].t > PUMP_SPAN) return;
+    let tot = 0, sells = 0; for (const q of a) { tot += q.size; if (q.side === "sell") sells += q.size; }
+    if (!(tot > 0 && sells / tot >= PUMP_BUY)) return;
+    const mvs = []; for (let i = 7; i < tp.length; i++) if (tp[i].t >= now - 100) mvs.push(Math.abs(tp[i].p / tp[i - 7].p - 1));
+    const J = Math.max(PUMP_FLOOR, PUMP_MULT * median(mvs));
+    if (mv < PUMP_CONF * J || !volAccelerating(st, now)) return;
+    if (st.dump && now - st.dump.t < PUMP_COOL) return;
+    const w = Math.round(now * 1000);
+    if (recent.some(e => e.prod === st.prod && e.lvl === "dump" && Math.abs(e.w - w) < DEDUP_S * 1000)) return;      // replayed by a backfill
+    st.dump = {t: now}; recent.push({prod: st.prod, lvl: "dump", w}); recent = recent.filter(e => e.w > w - 7200e3);
+    const p = a[7].p, bl = leanAt(st, now, BUILD), fl = leanAt(st, now, FAST), btc = btcContext(now);
+    let hi = null, lo = null; for (const x of st.p5) if (x.t >= now - 300) { if (hi == null || x.p > hi) hi = x.p; if (lo == null || x.p < lo) lo = x.p; }
+    const e = {prod: st.prod, lvl: "dump", dump: true, w, p, mv: -+(mv * 100).toFixed(2), sell: Math.round(sells / tot * 100), bl: bl == null ? null : +bl.toFixed(2), fl: fl == null ? null : +fl.toFixed(2),
+      m5: moveOver(st, now, 300) == null ? null : +moveOver(st, now, 300).toFixed(3), btc, b0: btcPrice(), bid: st.bid || null, ask: st.ask || null,
+      offHi: hi > 0 ? +((p / hi - 1) * 100).toFixed(2) : null, offLo: lo > 0 ? +((p / lo - 1) * 100).toFixed(2) : null,
+      rb: [null, null, null], r: [null, null, null], hi: p, lo: p, last: p, lt: w, done: false, live: !!live};
+    pending.push(e);
+    if (hooks.onDump) hooks.onDump(e, !!live);
+  }
+
   // ---- near-miss log: windows that reach 80% of every threshold of a flag but are not flags. Same outcome tracking, no paper trade, own file. ----
   function nearCheck(st, now, live, a, mv, buy, J, vs, hi) {
     const P = st.pump, N = st.near || (st.near = {t: -1e9});
@@ -231,7 +257,7 @@ function createEngine(hooks = {}) {
       while (st.tape.length && (st.tape[0].t < t - 320 || st.tape.length > 8000)) st.tape.shift();
     }
     while (st.flow.length && st.flow[0].t < t - (RECENT_S + BASELINE_S)) st.flow.shift();
-    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) pumpCheck(st, t, live);
+    if (tk.size > 0 && (tk.side === "buy" || tk.side === "sell")) { pumpCheck(st, t, live); dumpCheck(st, t, live); }
     flagTrack(st, tk.p, t, true);
     moveCheck(st, t, live);
     if (hooks.onTrade) hooks.onTrade(prod, {t, p: tk.p, size: tk.size, side: tk.side, bid: st.bid, ask: st.ask}, !!live);

@@ -355,8 +355,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.7.0", APP_DATE = "2026-12-02";
-const APP_NOTES = ["2.7.0: DUMP flag with vibration. A quick, heavy sell-off (the mirror of a pump: last 8 trades at least 70% sells within 20 s, price down at least 0.7x the coin's usual jump scale and at least 0.7%, plus heavy volume) shows a red DUMP badge on the coin chip and the Meters page and vibrates the phone (Settings: Vibrate on DUMP). Android Chrome only: iPhone Safari does not allow web pages to vibrate, so there it is the red badge only. Not saved to the flag log, only live trades trigger it",
+const APP_VERSION = "2.7.1", APP_DATE = "2026-12-03";
+const APP_NOTES = ["2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
+                   "2.7.0: DUMP flag with vibration. A quick, heavy sell-off (the mirror of a pump: last 8 trades at least 70% sells within 20 s, price down at least 0.7x the coin's usual jump scale and at least 0.7%, plus heavy volume) shows a red DUMP badge on the coin chip and the Meters page and vibrates the phone (Settings: Vibrate on DUMP). Android Chrome only: iPhone Safari does not allow web pages to vibrate, so there it is the red badge only. Not saved to the flag log, only live trades trigger it",
   "2.6.0: New Flags tab, a flag and outcome log. Every Early and Confirmed flag is saved on this device with its price, buy share and the Building lean, then the price 1, 5 and 15 minutes later and the best and worst price inside 15 minutes. A summary shows how often flags were followed by a higher price, and how often they were still ahead after fees, split by Early, Confirmed and by whether Building was bearish. Copy CSV and Clear log buttons. Flags the page missed are completed from the 10-minute backfill; nothing is logged while the page is closed",
   "2.5.2: Pump flags are bigger, show their age, and turn grey with a STALE label once they are 90 s old or Building has turned bearish (-0.30 or lower) and easier to read: on the Meters tab the flag name and move (e.g. EARLY ▲ +1.13%) are large, with buy share and age underneath; the ▲ EARLY / ▲ PUMP tag on the ticker chips is larger too and now shows the flag's own move (the percentage under the price is the chart-window change, a different number)",
                   "2.5.1: Warm start fixes: busy coins now load the full 10 minutes (page cap raised from 6 to 12 pages), and after the app was hidden for 30 s or more, the connection dropped, or the network came back, each coin's last 10 minutes are reloaded so the meters have no hole",
@@ -715,11 +716,14 @@ function dumpCheck(st, now) {
   const J = Math.max(PUMP_FLOOR, PUMP_MULT * median(mvs));
   if (mv < PUMP_CONF * J || !volAccelerating(st, now)) return;
   if (st.dump && now - st.dump.t < PUMP_COOL) return;
-  st.dump = {t: now, mv: mv * 100, sell: sells / tot * 100};
+  st.dump = {t: now, mv: mv * 100, sell: sells / tot * 100, p: a[7].p};
   if (now >= nowS() - 15 && cfg.vibrate !== false) { try { navigator.vibrate && navigator.vibrate([400, 150, 400, 150, 400]); } catch (e) {} }
   dirty.strip = dirty.board = true; if (typeof schedule === "function") schedule();
 }
 const dumpNow = (st, now) => st.dump && now - st.dump.t < DUMP_SHOW ? st.dump : null;
+// A DUMP is a snapshot of one moment. It is stale once it is a minute old or price is back above where it fired (the drop reversed).
+const dumpStale = (st, now) => { const d = st.dump; return !!d && (now - d.t >= 60 || (d.p > 0 && st.price != null && st.price >= d.p)); };
+const dumpSince = st => (st.dump && st.dump.p > 0 && st.price != null ? (st.price / st.dump.p - 1) * 100 : null);
 const pumpNow = (st, now) => st.pump && (st.pump.conf && now - st.pump.conf.t < PUMP_SHOW ? "conf" : st.pump.early && now - st.pump.early.t < PUMP_SHOW ? "early" : null);
 function computeSignals(st, tk, now) {
   const sig = []; let ma = null;
@@ -1242,7 +1246,8 @@ function pumpStale(st, now, lvl) {
 function pumpHtml(st, now) {
   const P = st.pump || {}, one = (lvl, lab) => P[lvl] && now - P[lvl].t < PUMP_SHOW
     ? `<span class="badge ${pumpStale(st, now, lvl) ? "stale" : "up"} pf"><b>${lab} ▲ +${P[lvl].mv.toFixed(2)}%</b><small>${P[lvl].buy.toFixed(0)}% buys · ${Math.round(now - P[lvl].t)} s ago${pumpStale(st, now, lvl) ? " · STALE" : ""}</small></span>` : "";
-  const dd = dumpNow(st, now), dh = dd ? `<span class="badge dn pf"><b>DUMP ▼ -${dd.mv.toFixed(2)}%</b><small>${dd.sell.toFixed(0)}% sells · ${Math.round(now - dd.t)} s ago</small></span>` : "";
+  const dd = dumpNow(st, now), dsn = dd ? dumpSince(st) : null, dst = dd && dumpStale(st, now),
+    dh = dd ? `<span class="badge ${dst ? "stale" : "dn"} pf"><b>DUMP ▼ -${dd.mv.toFixed(2)}%</b><small>${dd.sell.toFixed(0)}% sells · ${Math.round(now - dd.t)} s ago${dsn != null ? ` · now ${dsn >= 0 ? "+" : ""}${dsn.toFixed(2)}% since${dst ? " · STALE" : ""}` : ""}</small></span>` : "";
   const h = dh + one("conf", "CONFIRMED") + one("early", "EARLY");
   return `<span class="k">Flags</span>${h || '<span class="dim">no pump signal</span>'}`;
 }
@@ -1394,7 +1399,7 @@ function renderStrip() {
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
     const pk = pumpNow(st, nowS()), dd = dumpNow(st, nowS());
     const win = ["charts", "log", "meters", "slow"].includes(activeTab) && cfg.products.length > 1, on = win && vis(p);
-    return `<div class="chip mono${pk ? " hot" : ""}${dd ? " dump" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${dd ? ` <b class="dn pk">▼ DUMP -${dd.mv.toFixed(1)}% · ${Math.round(nowS() - dd.t)}s</b>` : ""}${pk ? ` <b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b>` : ""}</div>
+    return `<div class="chip mono${pk ? " hot" : ""}${dd ? " dump" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${dd ? ` <b class="${dumpStale(st, nowS()) ? "dim" : "dn"} pk">▼ DUMP -${dd.mv.toFixed(1)}% · ${Math.round(nowS() - dd.t)}s${dumpStale(st, nowS()) ? " stale" : ""}</b>` : ""}${pk ? ` <b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b>` : ""}</div>
       <div class="p ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div>
       <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div></div>`;
   }).join("");

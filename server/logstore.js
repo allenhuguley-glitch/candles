@@ -35,9 +35,10 @@ const num = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : String(
 const fix = (x, d) => x == null || x === false || Number.isNaN(x) ? "" : (+x).toFixed(d);
 const NEAR_HEAD_V1 = "time_utc,prod,near,why,price,move_pct,bar_pct,buy_pct,vol_ratio,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
 const NEAR_HEAD = NEAR_HEAD_V1 + ",bid,ask,spread_pct";
+const DUMP_HEAD = "time_utc,prod,price,move_pct,sell_pct,off_5m_high_pct,off_5m_low_pct,building,fast,coin_5m_pct,btc_5m_pct,btc_15m_pct,btc_building,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct,bid,ask,spread_pct";   // dumps.csv: the app's DUMP flag (a quick heavy sell-off) with outcomes; log only, never traded
 const SPREAD_HEAD = "time_utc,prod,spread_avg_pct,spread_max_pct,bid,ask,quotes";   // spreads-YYYY-MM-DD.csv: one row per coin per minute with trades
 const MOVE_HEAD = "time_utc,prod,dir,price,move_pct,from_price,since_s,trades_5m,flag,flag_s,building,fast,btc_5m_pct,btc_15m_pct,btc_building,spread_pct,live,p_1m,p_5m,p_15m,hi_15m,lo_15m,chg_1m_pct,chg_5m_pct,chg_15m_pct,rules,btc_chg_1m_pct,btc_chg_5m_pct,btc_chg_15m_pct";
-const LOG_FILE = /^(spreads-\d{4}-\d{2}-\d{2}\.csv|missed-moves\.csv|near-misses\.csv|flags\.csv|paper-trades\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|rules-history\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
+const LOG_FILE = /^(spreads-\d{4}-\d{2}-\d{2}\.csv|missed-moves\.csv|dumps\.csv|near-misses\.csv|flags\.csv|paper-trades\.csv|flags-open\.csv|signals\.csv|heartbeat\.csv|rules-history\.csv|summary\.md|README\.md|\.gitignore|minute-\d{4}-\d{2}-\d{2}\.csv)$/;
 const expand = p => p.replace(/^~(?=$|\/)/, os.homedir());
 
 function git(dir, args, opts = {}) {
@@ -112,6 +113,14 @@ function createStore(cfg, log) {
     const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
     const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
     uniq(3)(f, [iso(e.w / 1000), e.prod, e.lvl, e.why, num(e.p), fix(e.mv, 2), fix(e.bar, 2), e.buy, fix(e.vr, 2), fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
+      num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2), num(e.bid), num(e.ask), spreadOf(e.bid, e.ask)].join(",") + "\n");
+    dirtyFiles = true;
+  }
+  function appendDump(e) {                                 // a DUMP flag (quick heavy sell-off) with its outcomes; chg_* is the change from the flag price, so a drop that continues is negative
+    const f = ensureHead("dumps.csv", DUMP_HEAD), c = e.btc || {};
+    const ch = i => e.r[i] ? fix((e.r[i] / e.p - 1) * 100, 3) : "";
+    const bch = i => (e.b0 > 0 && e.rb && e.rb[i] > 0 ? fix((e.rb[i] / e.b0 - 1) * 100, 3) : "");
+    uniq(2)(f, [iso(e.w / 1000), e.prod, num(e.p), fix(e.mv, 2), e.sell, fix(e.offHi, 2), fix(e.offLo, 2), fix(e.bl, 2), fix(e.fl, 2), fix(e.m5, 3), fix(c.m5, 3), fix(c.m15, 3), fix(c.bl, 2), e.live ? 1 : 0,
       num(e.r[0] || null), num(e.r[1] || null), num(e.r[2] || null), num(e.hi), num(e.lo), ch(0), ch(1), ch(2), e.rules || RULES, bch(0), bch(1), bch(2), num(e.bid), num(e.ask), spreadOf(e.bid, e.ask)].join(",") + "\n");
     dirtyFiles = true;
   }
@@ -268,7 +277,7 @@ function createStore(cfg, log) {
     } finally { pushing = false; }
   }
 
-  return {dir, appendMove, appendNear, appendOpen, appendSignal, appendBeat, appendFlag, appendTrade, appendRules, rules: RULES, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
+  return {dir, appendMove, appendDump, appendNear, appendOpen, appendSignal, appendBeat, appendFlag, appendTrade, appendRules, rules: RULES, appendMinute, saveState, loadState, ensureRepo, commitPush, file: n => path.join(dir, n), iso};
 }
 
 module.exports = {acquireLock, createStore, git, iso, expand};
