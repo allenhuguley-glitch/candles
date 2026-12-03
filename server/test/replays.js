@@ -46,5 +46,64 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   check("breadth: busiest window lists 3 up, 1 down, of 9", /up 3\s+down 1\s+of 9/.test(out));
   fs.rmSync(dir, {recursive: true, force: true});
 }
+// ---- robust statistics (progress.js, stats.js) and hold.js
+{
+  const st = require("../replay/stats"), {progress} = require("../replay/progress");
+  check("stats: median, mean without top 3", st.median([1, 2, 100]) === 2 && st.median([1, 2, 3, 4]) === 2.5 && st.meanWithoutTop([1, 2, 3, 4, 100, 200], 3) === 2 && isNaN(st.meanWithoutTop([1, 2], 3)));
+  const d1 = st.dayBootstrap(Array.from({length: 40}, (_, i) => ({t: T0 + (i % 10) * 864e5, v: 5})));
+  check("stats: a constant series has a zero-width interval at that value", d1 && d1.lo === 5 && d1.hi === 5, JSON.stringify(d1));
+  // 60 episodes over 10 days: the candidate (even ids) earns 0 except one +500 outlier, the others +0.5: it leads on the mean through one outlier
+  const eps = Array.from({length: 60}, (_, i) => ({t: T0 + (i % 10) * 864e5 + i * 1000, prod: i % 3 ? "A-USD" : "B-USD", id: i, n: i === 0 ? 500 : (i % 2 ? 0.5 : 0)}));
+  const lines = []; const log = console.log; console.log = x => lines.push(String(x)); progress("fixture", eps, [["even", r => r.id % 2 === 0]], r => r.n); console.log = log;
+  const row = lines.find(l => /^\s+even\s/.test(l)) || "";
+  check("progress: a lead from one lucky day is not 'meets the numbers'", /interval over days includes 0|\+0\.5 in both halves/.test(row) && !/meets the numbers/.test(row) && !/outlier-driven/.test(row), row);
+  check("progress: robustness table prints median and interval", lines.some(l => /ROBUSTNESS/.test(l)) && lines.some(l => /^\s+even\s+median \+0\.00/.test(l)), lines.slice(-3).join("|"));
+  // leave-coins-out: A and B carry the candidate (+5 each), C and D drag it (-1). Pooled it leads; without A+B it trails
+  const eps2 = []; for (const [ci, c] of ["A-USD", "B-USD", "C-USD", "D-USD"].entries()) for (let i = 0; i < 40; i++) eps2.push({t: T0 + (i % 10) * 864e5 + i * 1000 + ci, prod: c, cand: i % 2 === 0, n: i % 2 === 0 ? (ci < 2 ? 5 : -1) : 0});
+  const l2 = []; console.log = x => l2.push(String(x)); progress("fixture2", eps2, [["carried", r => r.cand]], r => r.n); console.log = log;
+  const row2 = l2.find(l => /^\s+carried\s/.test(l)) || "";
+  check("progress: a lead carried by two coins fails ('lead or profit gone without A+B')", /lead or profit gone without A\+B/.test(row2) && !/meets the numbers/.test(row2), row2);
+  check("progress: robustness table shows the worst coin pair", l2.some(l => /^\s+carried\s.*lead w\/o A\+B -/.test(l)), l2.slice(-2).join("|"));
+  const dir = mk(); const X = "X-USD", rows = [HDR]; for (let m = 0; m < 60; m++) rows.push(bar(m, X, 100 + (m >= 10 ? 3 : 0)));
+  fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
+  fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price", `${iso(9, 5)},${X},conf,100`].join("\n") + "\n");
+  const out = run("hold.js", dir), l5 = (out.split("\n").find(l => /hold 5 min/.test(l)) || "").trim().split(/\s+/).join(" ");
+  check("hold: price 100 -> 103 within 5 min, fee 1.4: net +1.60", /^hold 5 min 1 \+1\.60 100%/.test(l5), l5);
+  fs.rmSync(dir, {recursive: true, force: true});
+}
+// ---- features.js: no feature column may change when only the bars AFTER the flag change (a "range15" built from the next 15 minutes once leaked the future)
+{
+  const build = perturb => { const dir = mk(), rows = [HDR]; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (const k of ["X", "Y", "Z"]) { let px = 100; for (let m = 0; m < 600; m++) { px *= 1 + (rnd() - 0.5) * 0.01; const c = m > 300 && perturb ? px * (1 + (k === "X" ? 0.2 : 0.1) * Math.sin(m)) : px; rows.push(`${iso(m)},${k}-USD,${c},${c * 1.002},${c * 0.998},${c},${5 + Math.floor(rnd() * 20)},${40 + Math.floor(rnd() * 20)},0,0`); } }
+    fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
+    fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price,move_pct,buy_pct,building,fast", `${iso(300, 20)},X-USD,conf,100,1,80,0.5,0.5`].join("\n") + "\n");
+    const o = path.join(dir, "f.csv"); execFileSync("node", [path.join(__dirname, "..", "history", "features.js"), dir, "--out", o], {encoding: "utf8"});
+    const l = fs.readFileSync(o, "utf8").trim().split("\n"); fs.rmSync(dir, {recursive: true, force: true}); return {h: l[0].split(","), r: (l[1] || "").split(",")}; };
+  const a = build(false), b = build(true), feat = a.h.map((c, i) => [c, i]).filter(([c]) => !/^y_/.test(c));
+  check("features: one episode built", a.r.length === a.h.length && b.r.length === b.h.length);
+  const bad = feat.filter(([c, i]) => a.r[i] !== b.r[i]).map(([c]) => c);
+  check("features: no feature column depends on bars after the flag", bad.length === 0, bad.join(","));
+  check("features: outcome columns do change (the test would catch a leak)", a.h.map((c, i) => [c, i]).filter(([c]) => /^y_/.test(c)).some(([, i]) => a.r[i] !== b.r[i]));
+}
+// ---- luck.js: flags that fire 5 minutes before every +6% step must beat random entries; the statistic is deterministic (seeded)
+{
+  const dir = mk(), X = "X-USD", rows = [HDR], fl = ["time_utc,prod,flag,price"];
+  for (let m = 0; m < 1200; m++) { const k = m % 20, c = k >= 10 ? 106 : 100; rows.push(bar(m, X, c)); if (k === 9 && m > 30) fl.push(`${iso(m, 5)},${X},conf,100`); }
+  fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n"); fs.writeFileSync(path.join(dir, "flags.csv"), fl.join("\n") + "\n");
+  const out = run("luck.js", dir, "--hold", "5", "--sims", "300", "--trials", "10"), l = (out.split("\n").find(x => /^\s+5 min/.test(x)) || "").trim().split(/\s+/);
+  check("luck: well-timed flags: edge above +3 pts, p under 0.01, beyond luck", +l[6] > 3 && /^<0\.001|^0\.00/.test(l[7]) && /beyond luck/.test(out), l.join(" "));
+  fs.rmSync(dir, {recursive: true, force: true});
+}
+// ---- trend.js: runs on made-up daily candles; a steadily rising coin held by a Donchian rule earns what the fixture says, and few trades are reported as too few
+{
+  const dir = mk(), H = "time_utc,open,high,low,close,volume", d0 = Date.parse("2025-01-01T00:00:00Z");
+  for (const k of ["BTC-USD", "X-USD"]) { const rows = [H]; for (let i = 0; i < 400; i++) { const c = i < 100 ? 100 : 100 * Math.pow(1.01, i - 100); rows.push(`${new Date(d0 + i * 864e5).toISOString().replace(".000", "")},${c},${c * 1.005},${c * 0.995},${c},1`); } fs.writeFileSync(path.join(dir, k + ".csv"), rows.join("\n") + "\n"); }
+  const out = execFileSync("node", [path.join(__dirname, "..", "replay", "trend.js"), dir, "--sims", "50", "--from", "2025-01-01"], {encoding: "utf8"});
+  check("trend: header, benchmarks and the rule table print", /TREND FOLLOWING: 2 coins/.test(out) && /BENCHMARKS\s+buy & hold BTC: total \+\d+%/.test(out) && /Donchian 20\/10 \+ BTC>200d/.test(out), out.split("\n").slice(0, 3).join("|"));
+  const outS = execFileSync("node", [path.join(__dirname, "..", "replay", "trend.js"), dir, "--sims", "50", "--from", "2025-01-01", "--slots", "3", "--universe", "5", "--only", "Donchian 20/10"], {encoding: "utf8"});
+  check("trend: small-account mode prints its table without crashing", /SMALL ACCOUNT: 3 slots/.test(outS) && /too few trades/.test(outS), outS.split("\n").slice(-4).join("|").slice(0, 200));
+  check("trend: the single open trade is not counted; too few trades is said", /too few trades \(0\)/.test(out), out.split("\n").filter(l => /Donchian 20\/10 /.test(l)).join("|").slice(0, 160));
+  fs.rmSync(dir, {recursive: true, force: true});
+}
 console.log(pass ? "PASS  replay fixtures: runlen legs, run age/gain buckets, dedup; breadth counts, surge, windows" : "FAIL  replays");
 process.exit(pass ? 0 : 1);

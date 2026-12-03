@@ -4,6 +4,7 @@
 const fs = require("fs"), os = require("os"), path = require("path");
 const {createEngine} = require("../engine"), {createPaper} = require("../paper"), {createStore} = require("../logstore"), summary = require("../summary");
 const cfg = Object.assign(JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json"))), {push: false, logDir: fs.mkdtempSync(path.join(os.tmpdir(), "cc-sim-"))});
+if (process.env.ENTRY_ORDER) cfg.paper.entryOrder = process.env.ENTRY_ORDER;   // npm test also runs this file with ENTRY_ORDER=limit
 cfg.paper.controlEveryMin = 0; cfg.runHours = {enabled: false}; cfg.rulesSet = require("../rules").load(cfg).set;   // the sim runs at any time of day, so no run hours here: they are tested in fixes.js
 const store = createStore(cfg, () => {}); let paper;
 const eng = createEngine({onFlag: (e, live) => { store.appendOpen(e); paper.onFlag(e, live); }, onFlagDone: e => store.appendFlag(e), onMinute: r => store.appendMinute(r), onTrade: (p, tk, l) => paper.onTrade(p, tk, l), onTick: (n, l) => paper.onTick(n, l)});
@@ -43,6 +44,7 @@ check("Lane 'early-bb' (Building and Bitcoin not bearish) traded", laneRows("ear
 const tr = laneRows("early")[0];
 check("A trade ended on its target with the maker fee", tr && tr.reason === "target" && +tr.net_pct > 0 && +tr.net_pct < 3, tr ? `net ${tr.net_pct}% after fees, gross ${tr.gross_pct}%` : "");
 check("Entry was above the flag price (bought at the ask after a delay)", tr && +tr.entry_price > +early.price, tr ? `flag ${early.price}, bought ${tr.entry_price}` : "");
+check("Entry fee follows the order type: market buy = taker 0.9%, limit buy = maker 0.5%", (() => { const r = tr ? +tr.fee_in / (+tr.qty * +tr.entry_price) * 100 : NaN, want = cfg.paper.entryOrder === "limit" ? cfg.fees.maker : cfg.fees.taker; return Math.abs(r - want) < 0.01; })(), tr ? `fee_in ${tr.fee_in} on ${(+tr.qty * +tr.entry_price).toFixed(2)} (${cfg.paper.entryOrder})` : "");
 check("Fees recorded", tr && +tr.fee_in > 0 && +tr.fee_out > 0, tr ? `in ${tr.fee_in} out ${tr.fee_out}` : "");
 check("Cash adds up (1000 + sum of net)", (() => { const l = laneRows("early"); const last = l[l.length - 1]; const sum = l.reduce((a, r) => a + +r.net_usd, 0); return Math.abs(+last.lane_cash - (1000 + sum)) < 0.05; })());
 check("Minute file written", fs.readdirSync(cfg.logDir).some(n => n.startsWith("minute-")));

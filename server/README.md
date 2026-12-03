@@ -75,7 +75,7 @@ Seven "lanes" trade pretend money ($1,000 each, $100 per trade, at most 3 open a
 | `early-bb`, `conf-bb` | same, and Bitcoin's Building is not bearish either |
 | `control` | on a timer, about every 10 minutes per coin (`controlEveryMin`), with no signal at all: what luck earns |
 
-Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
+Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). Coinbase charges by order type, not by side (Intro tier: maker 0.5%, taker 0.9%): a market buy pays taker, a resting limit buy pays maker. `paper.entryOrder: "limit"` in the config charges the maker fee on entry (and the scorecard follows it), but the lanes still buy at the ask, so a limit entry's fill risk is not modelled: it is a best case, not a result. Default `"market"`. It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
 Building turning bearish after 20 s, or 15 minutes. The numbers are a first guess; the log will show if they need changing. If a lane cannot beat `control`, the flag adds nothing.
 
 ## Historical backfill (supplement to the log)
@@ -88,6 +88,7 @@ node server/history/compare.js ~/candles-history/out-RITUAL-USD <live logs folde
 - It never touches the live logs; the cache and output folders are yours to delete.
 - Limits: no historical bid/ask (spread columns stay blank, so results are before spread), Bitcoin is not replayed (the `btc_*` columns stay blank; the flag rule does not use Bitcoin), and no paper trades.
 - `compare.js` is the fidelity check: it matches the live flags against the replay's for the period both cover. On 2026-12-02/03 for RITUAL, 98% of live flags were found, with identical flag prices and 15-minute outcomes. Rerun it for each new coin before trusting its history.
+- `history/merge.js <into> <backfill folders...>` combines several coins' backfills into one logs-style folder for the replays. Every idea tested goes in `history/LEDGER.md` with its verdict.
 - History is for finding and ruling out ideas fast. Spread, fills and the forward test still come only from the live log.
 
 ## Rules versions

@@ -14,6 +14,7 @@
     "maxOpen": 3,
     "targetPct": 3,
     "stopPct": 2,
+    "entryOrder": "market",
     "maxHoldMin": 15,
     "exitOnBearish": true,
     "minHoldS": 20,

@@ -55,6 +55,7 @@ for (const r of flags) { const key = r.time_utc + r.prod + r.flag; if (seen.has(
 rows.sort((a, b) => a.t - b.t);
 const lastEp = {}, eps = [];
 for (const r of rows) { if (lastEp[r.prod] != null && r.t - lastEp[r.prod] < EP_S * 1000) continue; lastEp[r.prod] = r.t; eps.push(r); }
+if (process.argv.includes("--dump")) fs.writeFileSync(process.argv[process.argv.indexOf("--dump") + 1], JSON.stringify(eps.map(r => ({t: r.t, prod: r.prod, n15: r.n15, dhi: r.m.dhi, m4h: r.m.m4h, pos: r.m.pos, flow: r.m.flow}))));   // the episodes behind every table, for checks by coin
 console.log(`Flags with a complete 4h window: ${rows.length} of ${flags.length} finished flags; independent episodes: ${eps.length} (coins: ${[...new Set(eps.map(r => r.prod))].map(c => c.replace("-USD", "") + " " + eps.filter(r => r.prod === c).length).join(", ")}). Fee ${fee}%.`);
 table("ALL FLAGS (rows overlap in time: do not read as independent)", rows, BK);
 table("INDEPENDENT EPISODES (first flag of each coin per 15 min)", eps, BK);
