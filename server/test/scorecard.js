@@ -26,7 +26,7 @@ for (let i = 0; i < 60; i++) {
 for (let h = 0; h < 6; h++) B.push([iso(t0 + h * 3600 + 60), iso(t0), (h + 1) * 3600, h < 2 ? 1 : 0, 1, 0, 0, 0, "BTC:300.0;TEST:8.0;DEAD:0.5", 0.5].join(","));
 for (let m = 0; m < 300; m++) Mn.push([iso(t0 + m * 60), "BTC-USD", 60000, 60010, 59990, 60000, 100, 50, 0, 0].join(","));
 const w = (f, a) => fs.writeFileSync(path.join(dir, f), a.join("\n") + "\n");
-w("flags.csv", F); w("flags-open.csv", O); w("signals.csv", S); w("paper-trades.csv", T); w("heartbeat.csv", B); w("minute-2026-12-02.csv", Mn);
+w("dumps.csv", ["time_utc,prod"]); w("spreads-2026-12-02.csv", ["time_utc,prod"]); w("flags.csv", F); w("flags-open.csv", O); w("signals.csv", S); w("paper-trades.csv", T); w("heartbeat.csv", B); w("minute-2026-12-02.csv", Mn);
 execFileSync("node", [path.join(__dirname, "../scorecard/scorecard.js"), dir, "--out", out, "--history", hist, "--all-hours"], {stdio: "ignore"});
 const rep = fs.readFileSync(out, "utf8"), row = id => (rep.split("\n").find(l => l.startsWith("| " + id + " |")) || "").split("|").map(x => x.trim());
 let fails = 0; const check = (n, ok, note) => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${note ? "  (" + note + ")" : ""}`); };

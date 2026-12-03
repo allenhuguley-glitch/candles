@@ -83,7 +83,7 @@ const {progress} = require("./progress");
 progress("breadth and surge (net after fee)", eps, [["0-1 other coins up", r => r.b.up <= 1], ["0 other coins up", r => r.b.up === 0], ["2+ other coins up (what a hold-off would skip)", r => r.b.up >= 2], ["surge 3x or more", r => r.sg != null && r.sg >= 3]], r => r.n15);
 
 // windows where many coins moved together (every 5 minutes, non-overlapping by 20 minutes)
-const all = coins.flatMap(p => Object.keys(px[p]).map(Number)); const lo = Math.min(...all), hi = Math.max(...all), wins = [];
+const all = coins.flatMap(p => Object.keys(px[p]).map(Number)); let lo = Infinity, hi = -Infinity; for (const x of all) { if (x < lo) lo = x; if (x > hi) hi = x; } const wins = [];
 for (let m = lo + LOOK; m <= hi; m += 5) { let up = 0, down = 0, n = 0; const mv = {};
   for (const p of coins) { const c = chg(p, m); if (c == null) continue; n++; mv[p] = c; if (c >= MOVE) up++; else if (c <= -MOVE) down++; }
   if (n >= 8) wins.push({m, up, down, n, mv}); }

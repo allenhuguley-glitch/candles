@@ -72,7 +72,7 @@ Seven "lanes" trade pretend money ($1,000 each, $100 per trade, at most 3 open a
 | `early`, `conf` | an Early / Confirmed flag fires |
 | `early-b`, `conf-b` | same, but only if Building is **not bearish** (above -0.30) |
 | `early-bb`, `conf-bb` | same, and Bitcoin's Building is not bearish either |
-| `control` | on a timer, about every 30 minutes per coin, with no signal at all: what luck earns |
+| `control` | on a timer, about every 10 minutes per coin (`controlEveryMin`), with no signal at all: what luck earns |
 
 Each buy fills at the **ask** 2 seconds after the flag (taker fee 0.9%). It sells at the first of: **+3%** (resting sell, maker fee 0.5%), **-2%** stop (market sell at the bid),
 Building turning bearish after 20 s, or 15 minutes. The numbers are a first guess; the log will show if they need changing. If a lane cannot beat `control`, the flag adds nothing.
@@ -99,6 +99,6 @@ Useful settings: `coins` (Coinbase names; BTC is always added), `logDir` (where 
 - `Pushing is off for now`: git cannot sign in to GitHub. Fix step 3, then restart; logs are still saved on the Mac and will be pushed later.
 - `no data from Coinbase for 40 s`: Wi-Fi dropped; it reconnects by itself.
 - A coin shows `0 trades` in `--check`: normal for very quiet coins (VVV, ETC); the live feed is what matters.
-- To check the code still matches the app: `node server/test/parity.js trades.json` (needs recorded trades and Playwright); `npm test` in `server/` runs an offline simulation.
+- To check the code still matches the app: `node server/test/parity.js trades.json` (needs recorded trades and Playwright); `npm test` in `server/` runs the offline suites (no dependencies); `npm run test:browser` checks the app's DUMP flag and needs Playwright.
 
 Going live with real orders is a separate decision for later; nothing in this folder can do it.

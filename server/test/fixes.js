@@ -76,6 +76,8 @@ const cfg0 = JSON.parse(fs.readFileSync(path.join(__dirname, "../config.json")))
   s.appendOpen(e); const mid = e.rules;
   const s2 = createStore(Object.assign({}, cfg, {rulesSet: "r2"}), () => {});                  // the rules change while this flag is still being followed
   s2.appendFlag(e); s2.appendSignal({signalT: 1764700000, prod: "X-USD", lvl: "early", lane: "early", group: "early", result: "blocked", reason: "x"});
+  s2.appendSignal({signalT: 1764700000, prod: "X-USD", lvl: "early", lane: "early", group: "early", result: "blocked", reason: "x"});          // a replayed signal
+  { const n = rd("signals.csv").length; check("signals.csv: a replayed signal adds no second row (header, old row, one new)", n === 3, "lines " + n); }
   s2.appendTrade({lane: "early", prod: "X-USD", lvl: "early", entryT: 1764700000, entryPx: 1, exitT: 1764700100, exitPx: 1, reason: "time", qty: 1, heldS: 100, feeIn: 0, feeOut: 0, grossPct: 0, netUsd: 0, netPct: 0, mfePct: 0, maePct: 0, bl: 0, btcBl: 0, cash: 1000});
   const last = (f, col) => { const r = rd(f), h = r[0].split(","); return r[r.length - 1].split(",")[h.indexOf(col || "rules")]; };
   check("A flag is stamped when it fires: its finished row keeps that set even if the rules changed meanwhile", mid === "r1" && last("flags-open.csv") === "r1" && last("flags.csv") === "r1");
