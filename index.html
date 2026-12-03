@@ -109,6 +109,12 @@ canvas.ind{display:none;margin-top:8px}
 #board,#meters,#slowMeters{display:grid;gap:10px;margin:2px 0 12px}
 .mcard{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--line);border-radius:14px;padding:12px}
 .mcard.st-up{border-left-color:var(--up)} .mcard.st-dn{border-left-color:var(--dn)}
+.rk{display:grid;grid-template-columns:8.6em minmax(30px,1fr) 4.6em;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.rk .rn{white-space:nowrap;font-weight:700;font-size:calc(16px*var(--ts))} .rk .rp{font-size:calc(12px*var(--ts));color:var(--dim)}
+.rk .rb{position:relative;height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.rk .rb::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--bg)}
+.rk .rb i{position:absolute;top:0;bottom:0;border-radius:7px} .rk .rb i.up{background:var(--up)} .rk .rb i.dn{background:var(--dn)}
+.rk .rv{text-align:right;font-weight:700;font-size:calc(16px*var(--ts))} .rk .rw{display:block;font-weight:400;font-size:calc(11px*var(--ts));color:var(--dim)}
 .mrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;margin-top:8px}
 .mrow .mtr{width:100%;max-width:96px;height:auto}
 .mrow .mn{font-size:calc(13px*var(--ts));color:var(--dim);letter-spacing:.02em;text-transform:uppercase}
@@ -219,6 +225,7 @@ nav button.on{color:var(--accent)}
   <section id="tab-meters" class="tab"><div id="meters"></div></section>
 
   <section id="tab-slow" class="tab"><div id="slowMeters"></div></section>
+  <section id="tab-rank" class="tab"><div id="rankList"></div></section>
 
   <section id="tab-flags" class="tab"><div id="flagsBox"></div></section>
 
@@ -285,6 +292,7 @@ nav button.on{color:var(--accent)}
   <button data-tab="charts" class="on"><span>📈</span>Charts</button>
   <button data-tab="log"><span>🧾</span>Ticker</button>
   <button data-tab="meters"><span>🧭</span>Meters</button>
+  <button data-tab="rank"><span>📊</span>Rank</button>
   <button data-tab="flags"><span>🚩</span>Flags</button>
   <button data-tab="trade"><span>💵</span>Paper</button>
 </nav>
@@ -354,8 +362,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.7.2", APP_DATE = "2026-12-03";
-const APP_NOTES = ["2.7.2: The Slow tab (5 min / 15 min / 1 hour meters) is hidden from the bottom bar. Its code is still in the app, so nothing else changes; the Building meter on the Meters tab and the logs are untouched.",
+const APP_VERSION = "2.8.0", APP_DATE = "2026-12-03";
+const APP_NOTES = ["2.8.0: New Rank tab: one vertical list of every watched coin with a single 35 second lean meter each, sorted strongest buying first (selling coins fall to the bottom). Tap a top chip to hide a coin there.",
+                  "2.7.2: The Slow tab (5 min / 15 min / 1 hour meters) is hidden from the bottom bar. Its code is still in the app, so nothing else changes; the Building meter on the Meters tab and the logs are untouched.",
                   "2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
                    "2.7.0: DUMP flag with vibration. A quick, heavy sell-off (the mirror of a pump: last 8 trades at least 70% sells within 20 s, price down at least 0.7x the coin's usual jump scale and at least 0.7%, plus heavy volume) shows a red DUMP badge on the coin chip and the Meters page and vibrates the phone (Settings: Vibrate on DUMP). Android Chrome only: iPhone Safari does not allow web pages to vibrate, so there it is the red badge only. Not saved to the flag log, only live trades trigger it",
   "2.6.0: New Flags tab, a flag and outcome log. Every Early and Confirmed flag is saved on this device with its price, buy share and the Building lean, then the price 1, 5 and 15 minutes later and the best and worst price inside 15 minutes. A summary shows how often flags were followed by a higher price, and how often they were still ahead after fees, split by Early, Confirmed and by whether Building was bearish. Copy CSV and Clear log buttons. Flags the page missed are completed from the 10-minute backfill; nothing is logged while the page is closed",
@@ -510,7 +519,9 @@ async function fetchRecent(prod) {          // recent trades, oldest first: [{t 
   }
   return out.sort((a, b) => a.t - b.t);
 }
+const RANKH = {k: "w35", name: "35 s", flowS: 35, moveS: 60, minN: 5, minSpan: 20, tau: 10};      // the Rank tab's meter: the same lean score over 35 s
 function warmMeters(st, t) {                // advance every meter's smoothing/shading/cue state to time t (the Meters tab does this while open)
+  leanAt(st, t, RANKH);
   const v = HORIZONS.map(H => leanAt(st, t, H)), a = ADAPT.map(H => adaptAt(st, t, H));
   SLOWH.forEach(H => slowAt(st, t, H));
   trendTint(st, "fix", v[2], t); trendTint(st, "ad", a[1], t); buildCue(st, v[2], t);
@@ -1133,6 +1144,7 @@ function paint() {
   if (dirty.trade && activeTab === "trade") { dirty.trade = false; renderTrade(); }
   if (activeTab === "meters") renderMeters();
   if (activeTab === "slow") renderSlow();
+  if (activeTab === "rank") renderRank();
   if (dirty.flags && activeTab === "flags") { dirty.flags = false; renderFlags(); }
 }
 // Slow "lean" meter: pressure and the 60s move blended, then smoothed (~8s) so one tick can't swing it.
@@ -1361,6 +1373,17 @@ function renderFlags() {
   };
   if (cr) cr.onclick = () => { if (confirm("Delete all " + FLAGS.length + " logged flags?")) { FLAGS = []; store.set(KEY.flags, FLAGS); renderFlags(); } };
 }
+// Rank tab: one row per watched coin with its 35 s lean meter, sorted high to low (strongest buying at the top, strongest selling at the bottom; warming-up coins last).
+function renderRank() {
+  const now = nowS();
+  const rows = cfg.products.filter(p => S[p] && vis(p, "rank")).map(p => ({p, st: S[p], x: leanAt(S[p], now, RANKH)}));
+  rows.sort((a, b) => (b.x == null ? -9 : b.x) - (a.x == null ? -9 : a.x));
+  $("#rankList").innerHTML = rows.map(({p, st, x}) => {
+    const w = x == null ? 0 : Math.min(50, Math.abs(x) * 50), cls = x == null ? "" : x > 0.15 ? "up" : x < -0.15 ? "dn" : "";
+    const bar = x == null ? "" : `<i class="${x >= 0 ? "up" : "dn"}" style="${x >= 0 ? "left:50%" : "right:50%"};width:${w}%"></i>`;
+    return `<div class="rk"><div><div class="rn">${dispHtml(p)}</div><div class="rp">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div></div><div class="rb">${bar}</div><div class="rv ${cls}">${x == null ? "…" : (x > 0 ? "+" : "") + x.toFixed(2)}<span class="rw">${leanWord(x)}</span></div></div>`;
+  }).join("") + `<div class="dim" style="font-size:calc(14px*var(--ts))">One 35 second lean meter per coin, strongest buying first. It describes what just happened; it doesn't predict the next move. Tap a top chip to show or hide a coin here.</div>`;
+}
 function renderSlow() {
   const now = nowS(), mm = x => x >= 3600 ? (x / 3600).toFixed(1) + " h" : Math.round(x / 60) + " min";
   $("#slowMeters").innerHTML = cfg.products.map(p => {
@@ -1387,7 +1410,7 @@ function renderSlow() {
 const hiddenBy = store.get("cc_hidden", {});
 const vis = (p, tab) => cfg.products.length < 2 || !(hiddenBy[tab || activeTab] || []).includes(p);
 function toggleVis(p) {
-  if (cfg.products.length < 2 || !["charts", "log", "meters", "slow"].includes(activeTab)) return;
+  if (cfg.products.length < 2 || !["charts", "log", "meters", "slow", "rank"].includes(activeTab)) return;
   const h = new Set(hiddenBy[activeTab] || []);
   if (h.has(p)) h.delete(p); else if (cfg.products.filter(c => !h.has(c)).length > 1) h.add(p); else return banner("At least one coin must stay visible");
   hiddenBy[activeTab] = [...h]; store.set("cc_hidden", hiddenBy);
@@ -1398,7 +1421,7 @@ function renderStrip() {
     const st = S[p], bars = st.bars, first = bars.length ? bars[Math.max(0, bars.length - cfg.candles)].o : null;
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
     const pk = pumpNow(st, nowS()), dd = dumpNow(st, nowS());
-    const win = ["charts", "log", "meters", "slow"].includes(activeTab) && cfg.products.length > 1, on = win && vis(p);
+    const win = ["charts", "log", "meters", "slow", "rank"].includes(activeTab) && cfg.products.length > 1, on = win && vis(p);
     return `<div class="chip mono${pk ? " hot" : ""}${dd ? " dump" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${dd ? ` <b class="${dumpStale(st, nowS()) ? "dim" : "dn"} pk">▼ DUMP -${dd.mv.toFixed(1)}% · ${Math.round(nowS() - dd.t)}s${dumpStale(st, nowS()) ? " stale" : ""}</b>` : ""}${pk ? ` <b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b>` : ""}</div>
       <div class="p ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div>
       <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div></div>`;
