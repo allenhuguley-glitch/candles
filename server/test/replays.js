@@ -58,6 +58,12 @@ const FH = "time_utc,prod,flag,price,chg_15m_pct";
   const row = lines.find(l => /^\s+even\s/.test(l)) || "";
   check("progress: an outlier-driven lead is not 'meets the numbers'", /outlier-driven/.test(row) && !/meets the numbers/.test(row), row);
   check("progress: robustness table prints median and interval", lines.some(l => /ROBUSTNESS/.test(l)) && lines.some(l => /^\s+even\s+median \+0\.00/.test(l)), lines.slice(-3).join("|"));
+  // leave-coins-out: A and B carry the candidate (+5 each), C and D drag it (-1). Pooled it leads; without A+B it trails
+  const eps2 = []; for (const [ci, c] of ["A-USD", "B-USD", "C-USD", "D-USD"].entries()) for (let i = 0; i < 40; i++) eps2.push({t: T0 + (i % 10) * 864e5 + i * 1000 + ci, prod: c, cand: i % 2 === 0, n: i % 2 === 0 ? (ci < 2 ? 5 : -1) : 0});
+  const l2 = []; console.log = x => l2.push(String(x)); progress("fixture2", eps2, [["carried", r => r.cand]], r => r.n); console.log = log;
+  const row2 = l2.find(l => /^\s+carried\s/.test(l)) || "";
+  check("progress: a lead carried by two coins fails ('lead or profit gone without A+B')", /lead or profit gone without A\+B/.test(row2) && !/meets the numbers/.test(row2), row2);
+  check("progress: robustness table shows the worst coin pair", l2.some(l => /^\s+carried\s.*lead w\/o A\+B -/.test(l)), l2.slice(-2).join("|"));
   const dir = mk(); const X = "X-USD", rows = [HDR]; for (let m = 0; m < 60; m++) rows.push(bar(m, X, 100 + (m >= 10 ? 3 : 0)));
   fs.writeFileSync(path.join(dir, "minute-2026-12-02.csv"), rows.join("\n") + "\n");
   fs.writeFileSync(path.join(dir, "flags.csv"), ["time_utc,prod,flag,price", `${iso(9, 5)},${X},conf,100`].join("\n") + "\n");
