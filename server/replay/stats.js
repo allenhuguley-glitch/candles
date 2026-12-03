@@ -1,0 +1,23 @@
+"use strict";
+/* Small robust-statistics helpers shared by the replays. Means are outlier-fragile (one +87% episode made a "meets the numbers" result), so look at the
+   median, the mean without the top few, and an interval that resamples whole DAYS (episodes inside one run are not independent). Deterministic: seeded. */
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN;
+const median = a => { if (!a.length) return NaN; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const meanWithoutTop = (a, k = 3) => a.length > k ? mean([...a].sort((x, y) => x - y).slice(0, a.length - k)) : NaN;
+const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const dayOf = t => new Date(t).toISOString().slice(0, 10);
+/* 95% interval of mean(rows with inSet) - mean(all rows), resampling days with replacement. rows: [{t (ms), v}]; inSet: row -> bool. Without inSet: interval of the plain mean. */
+function dayBootstrap(rows, inSet, iters = 1000, seed = 1) {
+  const days = new Map();
+  for (const r of rows) { const d = dayOf(r.t), e = days.get(d) || {n: 0, s: 0, cn: 0, cs: 0}; e.n++; e.s += r.v; if (!inSet || inSet(r)) { e.cn++; e.cs += r.v; } days.set(d, e); }
+  const D = [...days.values()]; if (D.length < 3) return null;
+  const rnd = rng(seed), out = [];
+  for (let i = 0; i < iters; i++) {
+    let n = 0, s = 0, cn = 0, cs = 0;
+    for (let k = 0; k < D.length; k++) { const e = D[Math.floor(rnd() * D.length)]; n += e.n; s += e.s; cn += e.cn; cs += e.cs; }
+    if (!cn || !n) continue; out.push(inSet ? cs / cn - s / n : cs / cn);
+  }
+  if (out.length < iters / 2) return null; out.sort((a, b) => a - b);
+  return {lo: out[Math.floor(out.length * 0.025)], hi: out[Math.floor(out.length * 0.975)]};
+}
+module.exports = {mean, median, meanWithoutTop, dayBootstrap, dayOf};

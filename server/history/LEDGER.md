@@ -16,9 +16,12 @@ Stages: **H** = tested on replayed history · **L** = live log only · **S** = l
 | 12-03 | 4h bearish (net selling) | H | 84 (29 days) | | +0.35 / +0.70 | 2 | not yet | **Watch**: right sign in both halves but under +0.5 in one; needs more coins |
 | 12-03 | Spread under 0.5% | L only (spread is live-only) | 63 | −0.50% / −1.48% (28% win) | +2.95 / +1.06 | 6 | RITUAL flags beat control, FIGHT and BILL do not | **Not an edge**: RITUAL only; the rest equal their own no-flag baseline |
 | 12-03 | Breadth (other coins moving), surge | H: only 2 coins of minute data | 0 | | | | | **Not testable yet**: needs minute data for many coins (next: 1-minute candles for the logged coins) |
+| 12-03 | Hold length (5 min to 8 h), one trade per coin at a time | H: RITUAL + FIGHT, `replay/hold.js` | 1,598 (5 min) down to 207 (8 h) | 15 min −1.26% / −1.72%; 4 h +1.87% / −2.90%; 8 h +2.25% / −3.48% | n/a | 2 | n/a | **Not an edge**: the long-hold means come from a few huge runs (win 32-35%, median worse than short holds, no-top-3 mean −1.9% to −2.1%, interval over days spans −2.5 to +8.9) |
+| 12-03 | Trailing stop 1-12%, with or without a minimum hold | H | 410 to 2,206 | −1.3% to −2.6% | n/a | 2 | n/a | **Worse than fixed holds**: stops cut winners at the first pullback; every interval is below 0 except the 8% after 1 h (−3.0 to +0.4) |
+| 12-03 | Stop + target (1-5% stop, 2-10% target) | H | 800-2,101 | −1.6% to −1.8% | n/a | 2 | n/a | **Rejected**: the 1.4% fee exceeds the typical target gain; win rate up to 45% still loses |
 | 12-03 | Time of day / session | H | 1,067 | hourly means −2.9% to +1.6% on 33-59 episodes | | 2 | n/a | **Noise** (no hour or session stands apart) |
 
 ## Notes
 - The first two live days were RITUAL's best days. History puts the baseline at about −1.0% to −1.3% per episode before spread, and no filter tried so far lifts any group clear of zero over 100 days.
-- Adoption statistics use means. One outlier produced a "meets the numbers" result for the 4h-high idea. Median and trimmed mean should sit next to the mean in `progress.js` before it is trusted again.
+- Adoption statistics use means. One outlier produced a "meets the numbers" result for the 4h-high idea. `progress.js` now prints the median, the mean without the top 3 and a day-resampled 95% interval, and a candidate fails if it is outlier-driven or its interval includes 0 (the 4h-high idea now fails both). `replay/hold.js` uses the same statistics.
 - Regenerate: `node server/history/backfill.js COIN-USD`, `node server/history/merge.js <into> <backfill folders>`, then the replays in `server/replay/` on the merged folder.
