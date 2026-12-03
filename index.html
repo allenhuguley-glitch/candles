@@ -55,7 +55,9 @@ header h1{font-size:calc(17px*var(--ts));margin:0;font-weight:650;flex:1}
   min-width:44px;min-height:44px;font-size:calc(20px*var(--ts))}
 #strip{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
 #strip::-webkit-scrollbar{display:none}
-.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:128px}
+.chip{flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;min-width:128px;max-width:190px}
+#strip[hidden]{display:none}      /* the id rule above sets display:flex, which would otherwise beat the hidden attribute */
+.chip .fl{white-space:normal;line-height:1.25}
 .chip .n{font-size:calc(12px*var(--ts));color:var(--dim)} .chip .p{font-size:calc(16px*var(--ts));font-weight:600}
 .tag{font-size:calc(10px*var(--ts));font-weight:700;letter-spacing:.05em;border-radius:6px;padding:1px 5px;background:var(--amber);color:#2a1d00;vertical-align:middle}
 main{padding:8px 16px 16px}
@@ -367,8 +369,9 @@ const FEE_DEFAULTS = {cb: {taker: 0.9, maker: 0.5}, bus: {taker: 0.02, maker: 0}
 const DEFAULTS = {products: ["BTC-USD", "ETH-USD"], interval: 60, candles: 8, fees: FEE_DEFAULTS, spend: 2, target: 0.01,
                   fit: "recent", theme: "auto", textSize: "large", keepAwake: false, vibrate: true, chips: false,
                   pressureWindow: 12, maWindow: 20, maGapBps: 1, spreadBps: 8, spreadMult: 2, volAccel: 1.8, volMinTrades: 6, volTypical: 10};
-const APP_VERSION = "2.9.0", APP_DATE = "2026-12-03";
-const APP_NOTES = ["2.9.0: The coin chips across the top are hidden by default and every coin always shows. Settings has a \"Coin chips across the top\" option to bring them back (and per-tab hide/show). The release notes moved to their own button in Settings.",
+const APP_VERSION = "2.9.1", APP_DATE = "2026-12-03";
+const APP_NOTES = ["2.9.1: A coin chip with a DUMP or PUMP flag no longer stretches far wider than the others: the flag text now sits on its own line and wraps. The \"hide the chips\" setting now really hides the strip.",
+                  "2.9.0: The coin chips across the top are hidden by default and every coin always shows. Settings has a \"Coin chips across the top\" option to bring them back (and per-tab hide/show). The release notes moved to their own button in Settings.",
                   "2.8.0: New Rank tab: one vertical list of every watched coin with a single 35 second lean meter each, sorted strongest buying first (selling coins fall to the bottom). Tap a top chip to hide a coin there.",
                   "2.7.2: The Slow tab (5 min / 15 min / 1 hour meters) is hidden from the bottom bar. Its code is still in the app, so nothing else changes; the Building meter on the Meters tab and the logs are untouched.",
                   "2.7.1: DUMP badge shows its age and where price is now against the price at the flag, and goes grey (STALE) after a minute or once price is back above the flag price. A DUMP is a snapshot of one moment; it no longer reads like a live sell-off.",
@@ -1429,7 +1432,7 @@ function renderStrip() {
     const chg = st.price != null && first ? (st.price - first) / first * 100 : null;
     const pk = pumpNow(st, nowS()), dd = dumpNow(st, nowS());
     const win = ["charts", "log", "meters", "slow", "rank"].includes(activeTab) && cfg.products.length > 1, on = win && vis(p);
-    return `<div class="chip mono${pk ? " hot" : ""}${dd ? " dump" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}${dd ? ` <b class="${dumpStale(st, nowS()) ? "dim" : "dn"} pk">▼ DUMP -${dd.mv.toFixed(1)}% · ${Math.round(nowS() - dd.t)}s${dumpStale(st, nowS()) ? " stale" : ""}</b>` : ""}${pk ? ` <b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b>` : ""}</div>
+    return `<div class="chip mono${pk ? " hot" : ""}${dd ? " dump" : ""}${on ? " sel" : ""}${win && !on ? " off" : ""}" data-p="${esc(p)}"><div class="n">${dispHtml(p)}</div>${dd ? `<div class="n fl"><b class="${dumpStale(st, nowS()) ? "dim" : "dn"} pk">▼ DUMP -${dd.mv.toFixed(1)}% · ${Math.round(nowS() - dd.t)}s${dumpStale(st, nowS()) ? " stale" : ""}</b></div>` : ""}${pk ? `<div class="n fl"><b class="${pumpStale(st, nowS(), pk) ? "dim" : "up"} pk">▲ ${pk === "conf" ? "PUMP" : "EARLY"} +${st.pump[pk].mv.toFixed(1)}% · ${Math.round(nowS() - st.pump[pk].t)}s${pumpStale(st, nowS(), pk) ? " stale" : ""}</b></div>` : ""}
       <div class="p ${moves[p] > 0 ? "up" : moves[p] < 0 ? "dn" : ""}">${st.price != null ? "$" + nf(st.price, st.decimals) : "…"}</div>
       <div class="n">${chg != null ? pctHtml(chg) : "&nbsp;"}</div></div>`;
   }).join("");
