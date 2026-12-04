@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-04T20:15:58Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-04T20:30:58Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -68,9 +68,9 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | early-b | 365 | 25% | 71% | -900.20 | -2.47 | -3.81 | 93 | 183 | 88 | 1 |
 | early-bb | 313 | 27% | 71% | -743.64 | -2.38 | -3.63 | 84 | 151 | 77 | 1 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 64 | 16% | 68% | -163.88 | -2.56 | -3.22 | 10 | 22 | 31 | 1 |
-| conf-b | 53 | 19% | 68% | -129.58 | -2.44 | -3.27 | 10 | 19 | 23 | 1 |
-| conf-bb | 44 | 23% | 68% | -98.00 | -2.23 | -3.15 | 10 | 14 | 19 | 1 |
+| conf | 63 | 16% | 68% | -162.18 | -2.57 | -3.22 | 10 | 22 | 30 | 1 |
+| conf-b | 52 | 19% | 68% | -127.88 | -2.46 | -3.34 | 10 | 19 | 22 | 1 |
+| conf-bb | 43 | 23% | 68% | -96.30 | -2.24 | -3.21 | 10 | 14 | 18 | 1 |
 | early-b | 42 | 10% | 69% | -125.81 | -3.00 | -3.79 | 4 | 21 | 16 | 1 |
 | early-bb | 41 | 17% | 68% | -102.85 | -2.51 | -3.43 | 7 | 16 | 17 | 1 |
 
@@ -82,9 +82,9 @@ Won = share of trades that ended ahead after fees. Needs to break even = the win
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 314 (314) | -1.51% | 341 (341) | -1.44% | building_bearish 235, btc_bearish 77, already_open 29 |
-| early | 341 (341) | -0.53% | 314 (314) | -2.02% | no_cash 282, already_open 32 |
-| early-b | 366 (366) | -1.56% | 289 (289) | -1.32% | building_bearish 235, already_open 43, no_cash 11 |
+| early-bb | 314 (314) | -1.51% | 342 (341) | -1.44% | building_bearish 236, btc_bearish 77, already_open 29 |
+| early | 341 (341) | -0.53% | 315 (314) | -2.02% | no_cash 283, already_open 32 |
+| early-b | 366 (366) | -1.56% | 290 (289) | -1.32% | building_bearish 236, already_open 43, no_cash 11 |
 | conf | 358 (358) | -1.13% | 37 (37) | +0.78% | already_open 37 |
 | conf-b | 294 (294) | -1.28% | 104 (104) | -0.11% | building_bearish 72, already_open 32 |
 | conf-bb | 248 (248) | -1.08% | 150 (150) | -0.80% | building_bearish 72, btc_bearish 55, already_open 23 |
