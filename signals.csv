@@ -3416,3 +3416,6 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-04T12:12:14Z,AMP-USD,conf,conf-b,conf,blocked,building_bearish,0.000447,-0.82,0.06,,,,,,,,,r1
 2026-12-04T12:12:14Z,AMP-USD,conf,conf-bb,conf,blocked,building_bearish,0.000447,-0.82,0.06,,,,,,,,,r1
 2026-12-04T12:12:14Z,AMP-USD,conf,conf,conf,missed,no_trade_in_time,0.000447,-0.82,0.06,,,,,,,,,r1
+2026-12-04T12:45:33Z,RITUAL-USD,early,early,early,blocked,no_cash,0.12815,1.00,0.29,,,,,,,,,r1
+2026-12-04T12:45:33Z,RITUAL-USD,early,early-b,early,entered,,0.12815,1.00,0.29,2026-12-04T12:45:36Z,0.12689,0.12521,0.12689,1.342,2.6,-0.983,RITUAL-USD|2026-12-04T12:45:36Z,r1
+2026-12-04T12:45:33Z,RITUAL-USD,early,early-bb,early,entered,,0.12815,1.00,0.29,2026-12-04T12:45:36Z,0.12689,0.12521,0.12689,1.342,2.6,-0.983,RITUAL-USD|2026-12-04T12:45:36Z,r1
