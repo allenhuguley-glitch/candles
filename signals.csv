@@ -3392,3 +3392,4 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-04T10:29:31Z,FIGHT-USD,early,early,early,blocked,no_cash,0.02008,-0.91,0.04,,,,,,,,,r1
 2026-12-04T10:29:31Z,FIGHT-USD,early,early-b,early,blocked,building_bearish,0.02008,-0.91,0.04,,,,,,,,,r1
 2026-12-04T10:29:31Z,FIGHT-USD,early,early-bb,early,blocked,building_bearish,0.02008,-0.91,0.04,,,,,,,,,r1
+2026-12-04T10:45:51Z,FIGHT-USD,early,early,early,blocked,no_cash,0.02118,0.78,0.31,,,,,,,,,r1
