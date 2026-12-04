@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three-candle watcher (beta)</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaee;--mute:#8b93a1;--line:#2a2f3a;--up:#2fbf71;--down:#e5534b;--warn:#e0a82e;--accent:#5b9dff}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#14171c;--mute:#5d6572;--line:#d9dde4;--up:#12874a;--down:#c0332b;--warn:#a87400;--accent:#1f6fe0}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0 0 4px}small,.mute{color:var(--mute)}
+.banner{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 12px;margin:10px 0 14px;font-size:13px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+select{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:15px}
+.price{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h2{font-size:14px;margin:0;color:var(--mute);font-weight:600;letter-spacing:.02em}
+.big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;margin-top:-4px}
+.sub{text-align:center;font-size:13px;color:var(--mute);min-height:18px}
+svg{width:100%;height:auto;display:block}
+.track{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 2px}.track i{display:block;height:100%;background:var(--accent);width:0}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:600;font-size:12px}tr.sel{background:color-mix(in srgb,var(--accent) 14%,transparent)}tr[data-c]{cursor:pointer}
+.up{color:var(--up)}.down{color:var(--down)}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.kpi div{border:1px solid var(--line);border-radius:8px;padding:8px}.kpi b{display:block;font-size:18px;font-variant-numeric:tabular-nums}.kpi span{font-size:12px;color:var(--mute)}
+button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:13px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<h1>Three-candle watcher <small>(beta)</small></h1>
+<div class="mute" id="stamp">starting...</div>
+<div class="banner" id="honest"></div>
+
+<div class="bar">
+  <label>Coin <select id="coin"></select></label>
+  <span class="price" id="price">-</span>
+  <span class="mute" id="status"></span>
+</div>
+
+<div class="grid">
+  <div class="card">
+    <h2>1 · FORECAST: next three candles</h2>
+    <svg viewBox="-22 0 244 118" id="g1"></svg>
+    <div class="big" id="f_pct">-</div>
+    <div class="sub" id="f_txt">waiting for data</div>
+    <div class="sub" id="f_base"></div>
+  </div>
+  <div class="card">
+    <h2>2 · REAL TIME: what price is doing now</h2>
+    <svg viewBox="-22 0 244 118" id="g2"></svg>
+    <div class="big" id="r_pct">-</div>
+    <div class="sub" id="r_txt">waiting for data</div>
+    <div class="track"><i id="prog"></i></div>
+    <div class="sub" id="r_clock"></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <h2>SCOREBOARD: forecasts that have finished (all coins, saved in this browser)</h2>
+  <div class="kpi" id="kpi"></div>
+  <div class="mute" style="font-size:12px;margin-top:6px">A forecast is made for every coin each time a minute closes, then scored against the close three minutes later. Fee line: a 1.4% round trip.</div>
+  <div style="margin-top:6px"><button id="clear">Clear scoreboard</button></div>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <h2>ALL COINS right now (click a row to watch it)</h2>
+  <table id="tbl"><thead><tr><th>Coin</th><th>Forecast 3m</th><th>Strength (sd)</th><th>Live since close</th><th>Last close</th></tr></thead><tbody></tbody></table>
+</div>
+<p class="mute" style="font-size:12px">Not advice. Public Coinbase prices only; nothing is traded. Source of the model: server/live/train.js and server/replay/threecandle.js.</p>
+</main>
+<script>
+const MODEL = /*MODEL*/{"trained_at":"2026-12-04T02:15:48.200Z","coins":["BTC-USD","ETH-USD","SOL-USD","XRP-USD","ADA-USD","NEAR-USD","ZEC-USD","HYPE-USD","MON-USD","VVV-USD","FIGHT-USD","RITUAL-USD","USELESS-USD","BILL-USD","REZ-USD","AMP-USD","SXT-USD"],"feats":["r1","r3","r5","r15","range1","range_ratio","vol_ratio"],"lo":[-1.7422222222222117,-2.86596119929452,-3.57142857142857,-5.263157894736848,0,-7.572843154082093,-5.120407749559606],"hi":[1.8216361198033049,3.054911059551424,4.120111731843568,8.098369516259796,4.724585759068519,2.213615380043995,32.99841201737683],"mean":[0.005538104245203817,0.009652106101640544,0.018729869879540503,0.06607433674900837,0.32487385605870306,-0.6273474460844007,1.37140288378096],"sd":[0.38368622887656123,0.6367305311009814,0.8225460474032003,1.4272884962836776,0.7015691514790141,1.940418586768455,6.383140926703289],"w":[-0.01098097231227917,-0.020671691717669794,0.009040347809544925,-0.011440530528982185,0.04618486212897613,-0.0023560859094996834,0.008922707468445768],"b":0.012178605190508476,"pred_sd":0.0520621412557812,"rows_train":39431,"rows_test":26309,"test_from":"2026-12-02T21:47:00.000Z","test_ic":0.03379988068435866,"test_dir_acc":0.5100476972398155,"test_top10_mean_pct":0.01779225299107498,"test_mean_abs_move_pct":0.4476960809477358,"test_share_above_fee":0.029419590254285605}/*END*/;
+const REST = "https://api.exchange.coinbase.com", FEE = 1.4, HZ = 3, KEY = "three-candle-scoreboard-v1";
+const $ = id => document.getElementById(id);
+const COINS = MODEL ? MODEL.coins : ["BTC-USD"];
+const st = {}; // per coin: {cands:Map, last:{t,close,pred,z}, live:price, err}
+for (const c of COINS) st[c] = {cands: new Map(), fc: null, live: null};
+let sel = COINS[0];
+try { const u = new URLSearchParams(location.search).get("coin"); if (u && COINS.includes(u.toUpperCase())) sel = u.toUpperCase(); } catch (_) {}
+
+// ---------- model
+function predict(cands, nowMin) {
+  // cands: Map ts(sec)->{o,h,l,c,v}. Last complete minute i; forecast from features of complete minutes only.
+  const ts = [...cands.keys()].filter(t => t < nowMin).sort((a, b) => a - b); if (ts.length < 80) return null;
+  const i = ts[ts.length - 1]; if (nowMin - i > 120) return null;           // the last minute is old: no fresh forecast
+  const get = k => { for (let q = k; q > k - 600; q -= 60) { const r = cands.get(q); if (r) return r; } return null; };   // carry forward, as in training
+  const at = k => get(i - k * 60); const c0 = cands.get(i); if (!c0 || !(c0.v > 0)) return null;
+  const present = [1, 2, 3, 4, 5].filter(k => cands.has(i - k * 60)).length; if (present < 3) return null;
+  const vs = [], rg = []; for (let k = 1; k <= 60; k++) { const r = at(k); if (!r) return null; vs.push(r.v); rg.push((r.h - r.l) / r.c); }
+  vs.sort((a, b) => a - b); const med = vs[30], rg60 = rg.reduce((s, x) => s + x, 0) / 60;
+  const cl = k => (at(k) || {}).c, c = c0.c;
+  const x = [(c / cl(1) - 1) * 100, (c / cl(3) - 1) * 100, (c / cl(5) - 1) * 100, (c / cl(15) - 1) * 100, (c0.h - c0.l) / c * 100, Math.log(((c0.h - c0.l) / c + 1e-6) / (rg60 + 1e-6)), Math.log((c0.v + 1e-9) / (med + 1e-9))];
+  if (!x.every(isFinite)) return null;
+  let s = MODEL.b; for (let j = 0; j < x.length; j++) { const z = (Math.min(MODEL.hi[j], Math.max(MODEL.lo[j], x[j])) - MODEL.mean[j]) / MODEL.sd[j]; s += MODEL.w[j] * z; }
+  return {t: i, close: c, pred: s, z: s / MODEL.pred_sd};
+}
+
+// ---------- scoreboard (localStorage, optional)
+let board = [];
+try { board = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch (_) {}
+const saveBoard = () => { try { localStorage.setItem(KEY, JSON.stringify(board.slice(-6000))); } catch (_) {} };
+const seen = new Set(board.map(r => r.c + "|" + r.t));
+function resolve(coin, nowMin) {
+  const S = st[coin]; if (!S.fc) return;
+  for (const [t, f] of S.fc) {   // t: forecast minute ts; scored when minute t+3 is complete
+    if (nowMin <= t + HZ * 60) continue;
+    const end = S.cands.get(t + HZ * 60), prev = (() => { for (let q = t + HZ * 60; q > t; q -= 60) { const r = S.cands.get(q); if (r) return r; } return null; })();
+    const close = end ? end.c : prev ? prev.c : f.close; const key = coin + "|" + t;
+    if (!seen.has(key)) { seen.add(key); board.push({c: coin, t, p: f.pred, a: (close / f.close - 1) * 100}); }
+    S.fc.delete(t);
+  }
+}
+const corr = (a, b) => { const n = a.length, ma = a.reduce((s, x) => s + x, 0) / n, mb = b.reduce((s, x) => s + x, 0) / n; let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { const da = a[i] - ma, db = b[i] - mb; sab += da * db; saa += da * da; sbb += db * db; } return saa && sbb ? sab / Math.sqrt(saa * sbb) : NaN; };
+function renderBoard() {
+  const n = board.length, nz = board.filter(r => r.a !== 0), hit = nz.filter(r => (r.a > 0) === (r.p > 0)).length;
+  const ic = n >= 30 ? corr(board.map(r => r.p), board.map(r => r.a)) : NaN;
+  const sorted = board.slice().sort((a, b) => b.p - a.p), top = sorted.slice(0, Math.max(1, Math.floor(n / 10)));
+  const topMean = top.length ? top.reduce((s, r) => s + r.a, 0) / top.length : NaN, beat = board.filter(r => r.a > FEE).length, upBeat = top.filter(r => r.a > FEE).length;
+  const f = (v, d = 3) => (v !== v ? "-" : (v >= 0 ? "+" : "") + v.toFixed(d));
+  $("kpi").innerHTML = [[n, "finished forecasts"], [nz.length ? (100 * hit / nz.length).toFixed(1) + "%" : "-", "direction right (moves not flat)"], [f(ic), "correlation with outcome" + (n < 30 ? " (needs 30)" : "")],
+    [f(topMean) + "%", "best-10% forecasts: mean 3-min move"], [beat + " / " + n, "moves bigger than +1.4%"], [upBeat + " / " + top.length, "best-10% that beat the fee"]]
+    .map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+}
+
+// ---------- gauges
+function gauge(el, value, scale, color, unit) {      // needle moves smoothly; the dial is redrawn only when its scale changes
+  const cx = 100, cy = 100, R = 80, pt = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)], arc = (a0, a1, c) => { const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R); return `<path d="M${x0} ${y0} A${R} ${R} 0 0 1 ${x1} ${y1}" stroke="${c}" stroke-width="12" fill="none"/>`; };
+  const key = scale + unit;
+  if (el.dataset.k !== key) {
+    el.dataset.k = key; let t = arc(Math.PI, Math.PI * 0.6667, "var(--down)") + arc(Math.PI * 0.6667, Math.PI * 0.3333, "var(--line)") + arc(Math.PI * 0.3333, 0, "var(--up)");
+    const fmt = v => (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed(Math.abs(v) < 1 ? 2 : 1).replace(/\.?0+$/, "") + (v ? unit : "");
+    for (const fr of [-1, -0.5, 0, 0.5, 1]) { const a = Math.PI * (1 - (fr + 1) / 2), [x0, y0] = pt(a, R + 8), [x1, y1] = pt(a, R + 2), [tx, ty] = pt(a, R + 17); t += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="var(--mute)"/><text x="${tx}" y="${ty + 3}" fill="var(--mute)" font-size="8" text-anchor="middle">${fmt(fr * scale)}</text>`; }
+    el.innerHTML = t + `<g class="needle" style="transform-origin:100px 100px;transition:transform .8s cubic-bezier(.2,.8,.2,1)"><line x1="100" y1="100" x2="100" y2="26" stroke-width="3" stroke-linecap="round"/><circle cx="100" cy="100" r="5"/></g>`;
+  }
+  const g = el.querySelector(".needle"), fr = value === null ? 0 : Math.max(-1, Math.min(1, value / scale));
+  g.style.transform = `rotate(${fr * 90}deg)`; g.style.stroke = g.style.fill = color; g.querySelector("circle").style.stroke = "none";
+}
+const niceScale = v => { for (const s of [0.1, 0.25, 0.5, 1, 2, 5, 10]) if (Math.abs(v) <= s * 0.9) return s; return 20; };
+const col = v => (v > 0 ? "var(--up)" : v < 0 ? "var(--down)" : "var(--mute)");
+const pc = (v, d = 3) => (v === null || v !== v ? "-" : (v >= 0 ? "+" : "") + v.toFixed(d) + "%");
+const px = v => (v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4));
+
+// ---------- data
+async function jget(url) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function loadCoin(coin) {
+  const S = st[coin], nw = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "Z";
+  // the plain candle call can lag by minutes for busy coins; an explicit window is fresh (and fills empty minutes, as in training)
+  const rows = await jget(`${REST}/products/${coin}/candles?granularity=60&start=${iso(nw - 295 * 60000)}&end=${iso(nw)}`);
+  for (const [t, lo, hi, op, cl, v] of rows) S.cands.set(t, {o: op, h: hi, l: lo, c: cl, v});
+  const nowMin = Math.floor(Date.now() / 60000) * 60;
+  for (const t of [...S.cands.keys()]) if (t < nowMin - 400 * 60) S.cands.delete(t);
+  const f = predict(S.cands, nowMin);
+  try { S.live = +(await jget(`${REST}/products/${coin}/ticker`)).price; } catch (_) {}
+  S.fcNow = f; if (f) { S.fc = S.fc || new Map(); if (!S.fc.has(f.t)) S.fc.set(f.t, f); }
+  resolve(coin, nowMin);
+}
+async function loadAll() {
+  for (const c of COINS) { try { await loadCoin(c); st[c].err = null; } catch (e) { st[c].err = String(e.message || e); } await new Promise(r => setTimeout(r, 140)); }
+  saveBoard(); renderBoard(); render();
+}
+let tickAt = 0, tickErr = "";
+async function pollTicker() { try { const t = await jget(`${REST}/products/${sel}/ticker`); st[sel].live = +t.price; tickAt = Date.now(); tickErr = ""; } catch (e) { tickErr = String(e.message || e); } render(); }
+
+// ---------- render
+function render() {
+  const S = st[sel], f = S.fcNow, now = Date.now();
+  $("price").textContent = S.live ? px(S.live) : "-";
+  $("status").textContent = tickErr ? "price feed error: " + tickErr : tickAt ? "last price " + Math.round((now - tickAt) / 1000) + " s ago" : "connecting...";
+  $("stamp").textContent = "Updated " + new Date().toLocaleTimeString() + " · forecasts every closed minute · price every 2 s";
+  if (f) {
+    gauge($("g1"), f.z, 2, col(f.z), " sd");
+    $("f_pct").textContent = pc(f.pred); $("f_pct").style.color = col(f.pred);
+    const lean = Math.abs(f.z) < 0.5 ? "flat: no lean" : f.z > 0 ? "leans UP" : "leans DOWN";
+    $("f_txt").textContent = `${lean} · strength ${f.z >= 0 ? "+" : ""}${f.z.toFixed(2)} sd (needle scale: standard deviations of this model's forecasts)`;
+    $("f_base").textContent = `from the ${new Date(f.t * 1000).toLocaleTimeString()} close of ${px(f.close)}; fee to beat: ${FEE}%`;
+  } else { gauge($("g1"), null, 2, "var(--mute)", " sd"); $("f_pct").textContent = "-"; $("f_pct").style.color = ""; $("f_txt").textContent = S.err ? "data error: " + S.err : "no fresh forecast (coin idle or loading)"; $("f_base").textContent = ""; }
+  if (f && S.live) {
+    const mv = (S.live / f.close - 1) * 100, age = now / 1000 - (f.t + 60), mins = Math.min(HZ, Math.max(0, age / 60));
+    gauge($("g2"), mv, niceScale(mv), col(mv), "%");
+    $("r_pct").textContent = pc(mv); $("r_pct").style.color = col(mv);
+    const agree = f.pred !== 0 && mv !== 0 ? ((mv > 0) === (f.pred > 0) ? "moving the way the forecast said" : "moving against the forecast") : "no move yet";
+    $("r_txt").textContent = `since that close · ${agree}`;
+    $("prog").style.width = (100 * mins / HZ) + "%";
+    $("r_clock").textContent = age < 0 ? "" : age >= HZ * 60 ? "three minutes are up; a new forecast replaces this one" : `${mins.toFixed(1)} of ${HZ} minutes elapsed`;
+  } else { gauge($("g2"), null, 0.25, "var(--mute)", "%"); $("r_pct").textContent = "-"; $("r_pct").style.color = ""; $("r_txt").textContent = ""; $("prog").style.width = "0"; $("r_clock").textContent = ""; }
+  const rowsHtml = COINS.map(c => { const q = st[c], g = q.fcNow; return {c, g, q}; }).sort((a, b) => (b.g ? b.g.z : -99) - (a.g ? a.g.z : -99))
+    .map(({c, g, q}) => { const mv = g && q.live ? (q.live / g.close - 1) * 100 : null; return `<tr data-c="${c}" class="${c === sel ? "sel" : ""}"><td>${c.replace("-USD", "")}</td><td class="${g ? (g.pred >= 0 ? "up" : "down") : ""}">${g ? pc(g.pred) : "-"}</td><td>${g ? (g.z >= 0 ? "+" : "") + g.z.toFixed(2) : "-"}</td><td class="${mv === null ? "" : mv >= 0 ? "up" : "down"}">${mv === null ? "-" : pc(mv)}</td><td>${g ? px(g.close) : "-"}</td></tr>`; }).join("");
+  $("tbl").tBodies[0].innerHTML = rowsHtml;
+}
+
+// ---------- start
+function init() {
+  if (!MODEL) { $("honest").textContent = "Model file missing: run node server/live/train.js and node server/live/build.js."; return; }
+  $("honest").innerHTML = `<b>Beta. Read this first.</b> The forecast comes from a small model fitted on ${MODEL.rows_train.toLocaleString()} coin-minutes (trained ${MODEL.trained_at.slice(0, 10)}) and checked on ${MODEL.rows_test.toLocaleString()} later ones. Out of sample its correlation with the real 3-minute move was <b>${MODEL.test_ic.toFixed(3)}</b>, direction right <b>${(100 * MODEL.test_dir_acc).toFixed(1)}%</b>, and its best-10% forecasts averaged <b>${MODEL.test_top10_mean_pct >= 0 ? "+" : ""}${MODEL.test_top10_mean_pct.toFixed(3)}%</b> against a 1.4% fee. In plain words: a weak real lean, far too small to trade. Watch whether the two meters agree; the scoreboard keeps the honest tally.`;
+  $("coin").innerHTML = COINS.map(c => `<option>${c}</option>`).join(""); $("coin").value = sel;
+  $("coin").onchange = e => { sel = e.target.value; pollTicker(); render(); };
+  $("tbl").addEventListener("click", e => { const tr = e.target.closest("tr[data-c]"); if (tr) { sel = tr.dataset.c; $("coin").value = sel; pollTicker(); render(); } });
+  $("clear").onclick = () => { board = []; seen.clear(); saveBoard(); renderBoard(); };
+  renderBoard(); loadAll(); pollTicker();
+  setInterval(pollTicker, 2000); setInterval(loadAll, 30000); setInterval(render, 1000);
+}
+init();
+</script>
+</body>
+</html>
