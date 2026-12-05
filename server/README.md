@@ -103,6 +103,10 @@ node server/history/compare.js ~/candles-history/out-RITUAL-USD <live logs folde
 - `history/merge.js <into> <backfill folders...>` combines several coins' backfills into one logs-style folder for the replays. Every idea tested goes in `history/LEDGER.md` with its verdict.
 - History is for finding and ruling out ideas fast. Spread, fills and the forward test still come only from the live log.
 
+## Market scanner (read-only)
+
+`node analyze/scan.js <logs folder>` reads the logger's minute, spread and book files plus the three-candle model and prints, per coin: moves (5m to 24h), volatility and activity against their own 24h norm, buy share, spread, book imbalance, place in the 24h range, a 5-minute **shock** score (standard deviations), and the model's lean. Each coin gets a verdict: **ACT** only if a shock is on *and* that kind of shock has recorded positive expectancy after the fee and spread (adoption rule: 30+ events, mean > 0, day-resampled interval > 0, median > 0, both halves > 0); **WATCH** if a shock is on without a recorded edge; otherwise **QUIET**. Options: `--fee 1.4 --coin BTC-USD --shock 3 --cool 15 --json`. Fetch the logs first (`git fetch origin logs`, then a worktree), as `replay/review.sh` does. It is a screen for what to look at, not a signal to trade; forward-test any ACT before real money.
+
 ## Rules versions
 
 `server/rules.json` names the set of calculation rules in force (`r1` today: flag rule, meters, paper lanes and exits, fee model). The `rules` column of `flags.csv`, `flags-open.csv`, `signals.csv` and `paper-trades.csv` holds the set in force when the row was made (blank = before the registry existed). A flag keeps the set it was born under, even if it finishes after a change. A paper trade carries the set in force when it closed. To change a rule later, add a new set (`r2`) to `rules.json` and point `current` at it; never edit a set that has been used, so old rows stay readable. The logger also fingerprints the actual numbers (flag and meter constants, the `paper` and `fees` settings) and prints a warning at start if they changed while the set name did not. Nothing chooses or changes sets automatically.
