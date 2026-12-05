@@ -3947,3 +3947,15 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-05T11:00:08Z,FIGHT-USD,early,early,early,blocked,no_cash,0.02214,0.87,0.29,,,,,,,,,r1
 2026-12-05T11:00:08Z,FIGHT-USD,early,early-b,early,blocked,no_cash,0.02214,0.87,0.29,,,,,,,,,r1
 2026-12-05T11:00:08Z,FIGHT-USD,early,early-bb,early,entered,,0.02214,0.87,0.29,2026-12-05T11:00:13Z,0.02219,0.02201,0.02219,0.818,4.5,0.226,FIGHT-USD|2026-12-05T11:00:13Z,r1
+2026-12-05T11:26:41Z,FIGHT-USD,early,early,early,blocked,no_cash,0.02139,0.45,-0.09,,,,,,,,,r1
+2026-12-05T11:26:41Z,FIGHT-USD,early,early-b,early,blocked,no_cash,0.02139,0.45,-0.09,,,,,,,,,r1
+2026-12-05T11:26:41Z,FIGHT-USD,early,early-bb,early,entered,,0.02139,0.45,-0.09,2026-12-05T11:26:46Z,0.02141,0.0213,0.02141,0.516,5.2,0.094,FIGHT-USD|2026-12-05T11:26:46Z,r1
+2026-12-05T11:26:41Z,FIGHT-USD,conf,conf,conf,entered,,0.02139,0.45,-0.09,2026-12-05T11:26:46Z,0.02141,0.0213,0.02141,0.516,5.2,0.094,FIGHT-USD|2026-12-05T11:26:46Z,r1
+2026-12-05T11:26:41Z,FIGHT-USD,conf,conf-b,conf,entered,,0.02139,0.45,-0.09,2026-12-05T11:26:46Z,0.02141,0.0213,0.02141,0.516,5.2,0.094,FIGHT-USD|2026-12-05T11:26:46Z,r1
+2026-12-05T11:26:41Z,FIGHT-USD,conf,conf-bb,conf,entered,,0.02139,0.45,-0.09,2026-12-05T11:26:46Z,0.02141,0.0213,0.02141,0.516,5.2,0.094,FIGHT-USD|2026-12-05T11:26:46Z,r1
+2026-12-05T11:28:31Z,RITUAL-USD,conf,conf,conf,blocked,no_cash,0.06178,-0.25,0.10,,,,,,,,,r1
+2026-12-05T11:28:31Z,RITUAL-USD,conf,conf-b,conf,entered,,0.06178,-0.25,0.10,2026-12-05T11:28:35Z,0.06134,0.061,0.06134,0.557,3.8,-0.712,RITUAL-USD|2026-12-05T11:28:35Z,r1
+2026-12-05T11:28:31Z,RITUAL-USD,conf,conf-bb,conf,entered,,0.06178,-0.25,0.10,2026-12-05T11:28:35Z,0.06134,0.061,0.06134,0.557,3.8,-0.712,RITUAL-USD|2026-12-05T11:28:35Z,r1
+2026-12-05T11:28:53Z,FIGHT-USD,conf,conf,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
+2026-12-05T11:28:53Z,FIGHT-USD,conf,conf-b,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
+2026-12-05T11:28:53Z,FIGHT-USD,conf,conf-bb,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
