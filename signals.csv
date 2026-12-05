@@ -4034,3 +4034,9 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-05T17:22:35Z,HYPE-USD,early,early-bb,early,entered,,59.45,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.615,HYPE-USD|2026-12-05T17:22:37Z,r1
 2026-12-05T17:22:35Z,HYPE-USD,conf,conf-b,conf,entered,,59.19,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.183,HYPE-USD|2026-12-05T17:22:37Z,r1
 2026-12-05T17:22:35Z,HYPE-USD,conf,conf-bb,conf,entered,,59.19,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.183,HYPE-USD|2026-12-05T17:22:37Z,r1
+2026-12-05T17:31:03Z,RITUAL-USD,early,early,early,blocked,no_cash,0.05399,-0.35,-0.48,,,,,,,,,r1
+2026-12-05T17:31:03Z,RITUAL-USD,early,early-b,early,blocked,building_bearish,0.05399,-0.35,-0.48,,,,,,,,,r1
+2026-12-05T17:31:03Z,RITUAL-USD,early,early-bb,early,blocked,building_bearish,0.05399,-0.35,-0.48,,,,,,,,,r1
+2026-12-05T17:34:32Z,RITUAL-USD,early,early,early,blocked,no_cash,0.05253,-0.63,0.12,,,,,,,,,r1
+2026-12-05T17:34:32Z,RITUAL-USD,early,early-b,early,blocked,building_bearish,0.05253,-0.63,0.12,,,,,,,,,r1
+2026-12-05T17:34:32Z,RITUAL-USD,early,early-bb,early,blocked,building_bearish,0.05253,-0.63,0.12,,,,,,,,,r1
