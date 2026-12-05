@@ -4028,3 +4028,9 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-05T16:14:26Z,RITUAL-USD,early,early-bb,early,missed,no_trade_in_time,0.05348,-0.28,-0.25,,,,,,,,,r1
 2026-12-05T16:14:26Z,RITUAL-USD,conf,conf-b,conf,missed,no_trade_in_time,0.05348,-0.28,-0.25,,,,,,,,,r1
 2026-12-05T16:14:26Z,RITUAL-USD,conf,conf-bb,conf,missed,no_trade_in_time,0.05348,-0.28,-0.25,,,,,,,,,r1
+2026-12-05T17:22:35Z,HYPE-USD,conf,conf,conf,blocked,no_cash,59.19,0.92,0.66,,,,,,,,,r1
+2026-12-05T17:22:35Z,HYPE-USD,early,early,early,blocked,no_cash,59.45,0.92,0.66,,,,,,,,,r1
+2026-12-05T17:22:35Z,HYPE-USD,early,early-b,early,blocked,no_cash,59.45,0.92,0.66,,,,,,,,,r1
+2026-12-05T17:22:35Z,HYPE-USD,early,early-bb,early,entered,,59.45,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.615,HYPE-USD|2026-12-05T17:22:37Z,r1
+2026-12-05T17:22:35Z,HYPE-USD,conf,conf-b,conf,entered,,59.19,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.183,HYPE-USD|2026-12-05T17:22:37Z,r1
+2026-12-05T17:22:35Z,HYPE-USD,conf,conf-bb,conf,entered,,59.19,0.92,0.66,2026-12-05T17:22:37Z,58.49,58.43,58.49,0.103,2.1,-1.183,HYPE-USD|2026-12-05T17:22:37Z,r1
