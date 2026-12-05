@@ -3959,3 +3959,12 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-05T11:28:53Z,FIGHT-USD,conf,conf,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
 2026-12-05T11:28:53Z,FIGHT-USD,conf,conf-b,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
 2026-12-05T11:28:53Z,FIGHT-USD,conf,conf-bb,conf,blocked,already_open,0.02184,0.88,0.26,,,,,,,,,r1
+2026-12-05T12:33:06Z,USELESS-USD,early,early,early,blocked,no_cash,0.06834,-0.25,-0.32,,,,,,,,,r1
+2026-12-05T12:33:06Z,USELESS-USD,early,early-b,early,blocked,no_cash,0.06834,-0.25,-0.32,,,,,,,,,r1
+2026-12-05T12:33:06Z,USELESS-USD,early,early-bb,early,blocked,btc_bearish,0.06834,-0.25,-0.32,,,,,,,,,r1
+2026-12-05T12:33:06Z,USELESS-USD,conf,conf-bb,conf,blocked,btc_bearish,0.06834,-0.25,-0.32,,,,,,,,,r1
+2026-12-05T12:33:06Z,USELESS-USD,conf,conf,conf,entered,,0.06834,-0.25,-0.32,2026-12-05T12:33:11Z,0.06844,0.06825,0.06844,0.278,4.9,0.146,USELESS-USD|2026-12-05T12:33:11Z,r1
+2026-12-05T12:33:06Z,USELESS-USD,conf,conf-b,conf,entered,,0.06834,-0.25,-0.32,2026-12-05T12:33:11Z,0.06844,0.06825,0.06844,0.278,4.9,0.146,USELESS-USD|2026-12-05T12:33:11Z,r1
+2026-12-05T12:33:12Z,FIGHT-USD,conf,conf,conf,blocked,no_cash,0.02249,0.83,-0.15,,,,,,,,,r1
+2026-12-05T12:33:12Z,FIGHT-USD,conf,conf-b,conf,entered,,0.02249,0.83,-0.15,2026-12-05T12:33:36Z,0.0225,0.0224,0.0225,0.446,24.2,0.044,FIGHT-USD|2026-12-05T12:33:36Z,r1
+2026-12-05T12:33:12Z,FIGHT-USD,conf,conf-bb,conf,entered,,0.02249,0.83,-0.15,2026-12-05T12:33:36Z,0.0225,0.0224,0.0225,0.446,24.2,0.044,FIGHT-USD|2026-12-05T12:33:36Z,r1
