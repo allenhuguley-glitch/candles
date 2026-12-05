@@ -3980,3 +3980,15 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-05T12:57:14Z,USELESS-USD,early,early,early,blocked,no_cash,0.06616,-0.60,-0.63,,,,,,,,,r1
 2026-12-05T12:57:14Z,USELESS-USD,early,early-b,early,blocked,building_bearish,0.06616,-0.60,-0.63,,,,,,,,,r1
 2026-12-05T12:57:14Z,USELESS-USD,early,early-bb,early,blocked,building_bearish,0.06616,-0.60,-0.63,,,,,,,,,r1
+2026-12-05T13:02:53Z,USELESS-USD,early,early,early,blocked,no_cash,0.0669,0.02,0.11,,,,,,,,,r1
+2026-12-05T13:02:53Z,USELESS-USD,early,early-b,early,blocked,no_cash,0.0669,0.02,0.11,,,,,,,,,r1
+2026-12-05T13:02:53Z,USELESS-USD,early,early-bb,early,entered,,0.0669,0.02,0.11,2026-12-05T13:02:55Z,0.0671,0.067,0.0671,0.149,2.1,0.299,USELESS-USD|2026-12-05T13:02:55Z,r1
+2026-12-05T13:09:38Z,USELESS-USD,early,early,early,blocked,no_cash,0.0664,-0.96,-0.69,,,,,,,,,r1
+2026-12-05T13:09:38Z,USELESS-USD,early,early-b,early,blocked,building_bearish,0.0664,-0.96,-0.69,,,,,,,,,r1
+2026-12-05T13:09:38Z,USELESS-USD,early,early-bb,early,blocked,building_bearish,0.0664,-0.96,-0.69,,,,,,,,,r1
+2026-12-05T13:12:59Z,USELESS-USD,early,early,early,blocked,no_cash,0.06756,0.01,0.43,,,,,,,,,r1
+2026-12-05T13:12:59Z,USELESS-USD,early,early-b,early,blocked,no_cash,0.06756,0.01,0.43,,,,,,,,,r1
+2026-12-05T13:12:59Z,USELESS-USD,early,early-bb,early,entered,,0.06756,0.01,0.43,2026-12-05T13:13:10Z,0.06732,0.06713,0.06732,0.283,11.9,-0.355,USELESS-USD|2026-12-05T13:13:10Z,r1
+2026-12-05T13:12:59Z,USELESS-USD,conf,conf,conf,entered,,0.06756,0.01,0.43,2026-12-05T13:13:10Z,0.06732,0.06713,0.06732,0.283,11.9,-0.355,USELESS-USD|2026-12-05T13:13:10Z,r1
+2026-12-05T13:12:59Z,USELESS-USD,conf,conf-b,conf,entered,,0.06756,0.01,0.43,2026-12-05T13:13:10Z,0.06732,0.06713,0.06732,0.283,11.9,-0.355,USELESS-USD|2026-12-05T13:13:10Z,r1
+2026-12-05T13:12:59Z,USELESS-USD,conf,conf-bb,conf,entered,,0.06756,0.01,0.43,2026-12-05T13:13:10Z,0.06732,0.06713,0.06732,0.283,11.9,-0.355,USELESS-USD|2026-12-05T13:13:10Z,r1
