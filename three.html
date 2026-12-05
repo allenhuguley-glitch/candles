@@ -147,7 +147,13 @@ const pc = (v, d = 3) => (v === null || v !== v ? "-" : (v >= 0 ? "+" : "") + v.
 const px = v => (v >= 100 ? v.toFixed(2) : v >= 1 ? v.toFixed(4) : v.toPrecision(4));
 
 // ---------- data
-async function jget(url) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+async function jget(url, tries = 3) {
+  for (let k = 0; k < tries; k++) {
+    let r; try { r = await fetch(url); } catch (e) { if (k === tries - 1) throw new Error("network or browser blocked the request (" + (e.message || e) + ")"); await new Promise(z => setTimeout(z, 800)); continue; }
+    if (r.status === 429 || r.status >= 500) { if (k === tries - 1) throw new Error("Coinbase said " + r.status + (r.status === 429 ? " (too many requests, retrying slower)" : "")); await new Promise(z => setTimeout(z, 1200 * (k + 1))); continue; }
+    if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
+  }
+}
 async function loadCoin(coin) {
   const S = st[coin], nw = Date.now(), iso = ms => new Date(ms).toISOString().slice(0, 19) + "Z";
   // the plain candle call can lag by minutes for busy coins; an explicit window is fresh (and fills empty minutes, as in training)
@@ -156,12 +162,12 @@ async function loadCoin(coin) {
   const nowMin = Math.floor(Date.now() / 60000) * 60;
   for (const t of [...S.cands.keys()]) if (t < nowMin - 400 * 60) S.cands.delete(t);
   const f = predict(S.cands, nowMin);
-  try { S.live = +(await jget(`${REST}/products/${coin}/ticker`)).price; } catch (_) {}
+  const cur = S.cands.get(nowMin); if (cur && !(coin === sel && Date.now() - tickAt < 20000)) S.live = cur.c;   // the open minute's close is the latest price: no extra call per coin
   S.fcNow = f; if (f) { S.fc = S.fc || new Map(); if (!S.fc.has(f.t)) S.fc.set(f.t, f); }
   resolve(coin, nowMin);
 }
 async function loadAll() {
-  for (const c of COINS) { try { await loadCoin(c); st[c].err = null; } catch (e) { st[c].err = String(e.message || e); } await new Promise(r => setTimeout(r, 140)); }
+  for (const c of COINS) { try { await loadCoin(c); st[c].err = null; } catch (e) { st[c].err = String(e.message || e); } await new Promise(r => setTimeout(r, 300)); }
   saveBoard(); renderBoard(); render();
 }
 let tickAt = 0, tickErr = "";
@@ -171,7 +177,7 @@ async function pollTicker() { try { const t = await jget(`${REST}/products/${sel
 function render() {
   const S = st[sel], f = S.fcNow, now = Date.now();
   $("price").textContent = S.live ? px(S.live) : "-";
-  $("status").textContent = tickErr ? "price feed error: " + tickErr : tickAt ? "last price " + Math.round((now - tickAt) / 1000) + " s ago" : "connecting...";
+  $("status").textContent = tickErr ? "price feed error: " + tickErr : st[sel].err ? "candle feed error: " + st[sel].err : tickAt ? "last price " + Math.round((now - tickAt) / 1000) + " s ago" : "connecting...";
   $("stamp").textContent = "Updated " + new Date().toLocaleTimeString() + " · forecasts every closed minute · price every 2 s";
   if (f) {
     gauge($("g1"), f.z, 2, col(f.z), " sd");
@@ -203,7 +209,7 @@ function init() {
   $("tbl").addEventListener("click", e => { const tr = e.target.closest("tr[data-c]"); if (tr) { sel = tr.dataset.c; $("coin").value = sel; pollTicker(); render(); } });
   $("clear").onclick = () => { board = []; seen.clear(); saveBoard(); renderBoard(); };
   renderBoard(); loadAll(); pollTicker();
-  setInterval(pollTicker, 2000); setInterval(loadAll, 30000); setInterval(render, 1000);
+  setInterval(pollTicker, 3000); setInterval(loadAll, 30000); setInterval(render, 1000);
 }
 init();
 </script>
