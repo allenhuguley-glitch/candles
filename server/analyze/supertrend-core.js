@@ -1,0 +1,18 @@
+"use strict";
+/* Supertrend (TradingView definition), shared by replay/supertrend.js and analyze/supertrend-watch.js.
+   R: bars [{h, l, c}] oldest first. ATR = Wilder average of the true range over P bars; bands = (high+low)/2 +/- M x ATR; the upper band only moves down and the lower band only moves up until the close crosses the other.
+   Uptrend when the close is above the previous upper band, downtrend when below the previous lower band, otherwise unchanged.
+   Returns {dir: Int8Array (+1 up, -1 down, 0 not yet defined), line: Float64Array (the Supertrend line: lower band in an uptrend, upper band in a downtrend)}. */
+function supertrend(R, P = 10, M = 3) {
+  const n = R.length, dir = new Int8Array(n), line = new Float64Array(n).fill(NaN); let atr = NaN, fu = NaN, fl = NaN, d = 0, trSum = 0;
+  for (let i = 1; i < n; i++) {
+    const tr = Math.max(R[i].h - R[i].l, Math.abs(R[i].h - R[i - 1].c), Math.abs(R[i].l - R[i - 1].c));
+    if (i <= P) { trSum += tr; if (i === P) atr = trSum / P; else continue; } else atr = (atr * (P - 1) + tr) / P;
+    const hl2 = (R[i].h + R[i].l) / 2, bu = hl2 + M * atr, bl = hl2 - M * atr, pu = fu, pl = fl;
+    if (!(pu === pu)) { fu = bu; fl = bl; d = R[i].c >= hl2 ? 1 : -1; dir[i] = d; line[i] = d === 1 ? fl : fu; continue; }
+    fu = bu < pu || R[i - 1].c > pu ? bu : pu; fl = bl > pl || R[i - 1].c < pl ? bl : pl;
+    d = R[i].c > pu ? 1 : R[i].c < pl ? -1 : d; dir[i] = d; line[i] = d === 1 ? fl : fu;
+  }
+  return {dir, line};
+}
+module.exports = {supertrend};
