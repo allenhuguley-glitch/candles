@@ -19,4 +19,10 @@ check("fee is charged: a 9% fee lowers the mean by about 7.6 points (1d)", isFin
 check("planted trends: drawdown is smaller than buy and hold in most coins", /beats holding on return in \d+\/2 coins, on drawdown in 2\/2/.test(T), T.split("\n").filter(l => /vs BUY/.test(l))[0]);
 check("random walk: no variant meets the adoption rule", /NONE meets the adoption rule/.test(R), R.split("\n").slice(-2).join(" | "));
 check("report prints the periods and the control", /periods A \/ B \/ C/.test(T) && /control: random entries/.test(T));
+// ---- core: a calm decline then a sharp rise must flip to up once, and the line must sit below price in an uptrend
+const {supertrend} = require("../analyze/supertrend-core"); const bars = []; let px = 100;
+for (let i = 0; i < 80; i++) { const o = px; px *= i < 40 ? 0.995 : 1.02; bars.push({h: Math.max(o, px) * 1.002, l: Math.min(o, px) * 0.998, c: px}); }
+const {dir, line} = supertrend(bars, 10, 3), flipsUp = []; for (let i = 1; i < dir.length; i++) if (dir[i] === 1 && dir[i - 1] === -1) flipsUp.push(i);
+check("core: down then up gives exactly one flip to up, soon after the turn", flipsUp.length === 1 && flipsUp[0] > 40 && flipsUp[0] < 48, JSON.stringify(flipsUp));
+check("core: downtrend line above price, uptrend line below price", line[35] > bars[35].c && line[79] < bars[79].c, `${line[35]} ${bars[35].c} ${line[79]} ${bars[79].c}`);
 console.log(pass ? "\nall passed" : "\nFAILED"); process.exit(pass ? 0 : 1);

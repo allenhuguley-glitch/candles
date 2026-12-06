@@ -11,7 +11,7 @@
    CONTROL: the same number of random entries, each held as many bars as a real trade, from the same pool (luck p = share of random sets with a mean as high or higher), Sidak-adjusted for 6 variants.
    ADOPTION (all must hold): 30+ trades; mean net > 0 with the interval above 0; mean without the best 3% > 0; positive in all three periods; luck p < 0.05 / 6. Beating buy and hold is printed separately: a rule that makes money but loses to holding is not an edge worth the work.
    Limits: only coins that are listed today; close-to-close fills (no spread or slippage beyond the fee); two parameter sets taken from the chart, one sample of history. */
-const fs = require("fs"), path = require("path"), {rng, mean, median, meanTrimmed, dayBootstrap} = require("./stats");
+const {supertrend: st} = require("../analyze/supertrend-core"), fs = require("fs"), path = require("path"), {rng, mean, median, meanTrimmed, dayBootstrap} = require("./stats");
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const dir = argv[0], FEE = +opt("--fee", 1.4), SIMS = +opt("--sims", 500), ONLY = opt("--coins", "");
 if (!dir || !fs.existsSync(dir)) { console.error("usage: node supertrend.js <hourly candles folder> [--fee 1.4] [--sims 500] [--coins A-USD,B-USD]"); process.exit(1); }
@@ -23,18 +23,6 @@ function resample(rows, hours) {   // UTC buckets of `hours`; a bucket needs at 
   for (const r of rows) { const b = Math.floor(r.t / B) * B; if (!cur || cur.t !== b) { if (cur && n >= hours / 2) out.push(cur); cur = {t: b, o: r.o, h: r.h, l: r.l, c: r.c, v: r.v}; n = 1; } else { cur.h = Math.max(cur.h, r.h); cur.l = Math.min(cur.l, r.l); cur.c = r.c; cur.v += r.v; n++; } }
   if (cur && n >= hours / 2) out.push(cur); return out;
 }
-function supertrend(R, P, M) {   // returns dir[] (+1 up, -1 down, 0 not yet defined)
-  const n = R.length, dir = new Int8Array(n); let atr = NaN, fu = NaN, fl = NaN, d = 0, trSum = 0;
-  for (let i = 1; i < n; i++) {
-    const tr = Math.max(R[i].h - R[i].l, Math.abs(R[i].h - R[i - 1].c), Math.abs(R[i].l - R[i - 1].c));
-    if (i <= P) { trSum += tr; if (i === P) atr = trSum / P; else continue; } else atr = (atr * (P - 1) + tr) / P;
-    const hl2 = (R[i].h + R[i].l) / 2, bu = hl2 + M * atr, bl = hl2 - M * atr, pu = fu, pl = fl;
-    if (!(pu === pu)) { fu = bu; fl = bl; d = R[i].c >= hl2 ? 1 : -1; dir[i] = d; continue; }
-    fu = bu < pu || R[i - 1].c > pu ? bu : pu; fl = bl > pl || R[i - 1].c < pl ? bl : pl;
-    d = R[i].c > pu ? 1 : R[i].c < pl ? -1 : d; dir[i] = d;
-  }
-  return dir;
-}
 const cutA = Date.parse("2023-07-01"), cutB = Date.parse("2025-01-01"), per = t => (t < cutA ? 0 : t < cutB ? 1 : 2), pc = v => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
 const variants = []; for (const hours of [1, 4, 24]) for (const M of [3, 2]) variants.push({hours, P: 10, M});
 const out = [];
@@ -42,7 +30,7 @@ console.log(`SUPERTREND long-only: ${coins.length} coins (${coins.map(c => c.rep
 for (const {hours, P, M} of variants) {
   const trades = [], per_coin = [], bars = {}; let inMkt = 0, totBars = 0;
   for (const c of coins) {
-    const R = resample(raw[c], hours), dir = supertrend(R, P, M); bars[c] = R; let eq = 1, peak = 1, mdd = 0, pos = false, ent = -1;
+    const R = resample(raw[c], hours), dir = st(R, P, M).dir; bars[c] = R; let eq = 1, peak = 1, mdd = 0, pos = false, ent = -1;
     const start = dir.findIndex(x => x !== 0); if (start < 0) continue;
     for (let i = start; i < R.length; i++) {
       if (i > start) { if (pos) { eq *= R[i].c / R[i - 1].c; inMkt++; } totBars++; }
