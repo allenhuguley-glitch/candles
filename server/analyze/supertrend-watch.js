@@ -7,17 +7,12 @@
      SIGNAL   BUY or SELL only when the latest closed bar flipped (the action to take at the new bar's open), otherwise HOLD / STAY OUT;
      TRADES   the last completed flip-to-flip trades (buy at the next open, sell at the next open), gross and net of the round-trip fee.
    The count of 700 bars lets the average true range settle, as on the chart (the chart may start its calculation earlier; values agree after a few dozen bars). Limits: signals are mechanical and the test on 12 large coins (replay/supertrend.js) found no profit after fees on 1-hour bars, so treat a BUY as the rule firing, not as a prediction. */
-const {supertrend} = require("./supertrend-core"), {getJson, REST} = require("../feed");
+const {supertrend, fetchHourly} = require("./supertrend-core"), {getJson, REST} = require("../feed");
 const argv = process.argv.slice(2), opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const COINS = opt("--coins", "RITUAL-USD,AERO-USD,BILL-USD,AMP-USD,STRK-USD").split(","), FEE = +opt("--fee", 1.4), BARS = +opt("--bars", 700), P = +opt("--period", 10), M = +opt("--mult", 3), JSON_OUT = argv.includes("--json");
 const H = 3600, sleep = ms => new Promise(r => setTimeout(r, ms)), pc = (v, d = 2) => (v >= 0 ? "+" : "") + v.toFixed(d) + "%", px = v => (v >= 1 ? v.toFixed(4) : v.toPrecision(4));
 async function get(url) { for (let k = 0; k < 4; k++) { try { return await getJson(url); } catch (e) { if (k === 3) throw e; await sleep(600 * 2 ** k); } } }
-async function bars(coin) {   // closed hourly bars, oldest first (hours with no trades are missing)
-  const end = Math.floor(Date.now() / 1000 / H) * H, out = new Map();
-  for (let from = end - BARS * H; from < end; from += 300 * H) { const to = Math.min(end, from + 300 * H), r = await get(`${REST}/products/${coin}/candles?granularity=3600&start=${new Date(from * 1000).toISOString()}&end=${new Date(to * 1000).toISOString()}`); for (const c of r) if (c[0] < end) out.set(c[0], {t: c[0], l: +c[1], h: +c[2], o: +c[3], c: +c[4]}); await sleep(250); }
-  const cur = await get(`${REST}/products/${coin}/candles?granularity=3600&start=${new Date(end * 1000).toISOString()}&end=${new Date((end + H) * 1000).toISOString()}`);   // the bar open right now (its open is the fill price of a signal)
-  return {closed: [...out.values()].sort((a, b) => a.t - b.t), open: cur.length ? {t: cur[0][0], o: +cur[0][3], c: +cur[0][4]} : null};
-}
+const bars = coin => fetchHourly(get, REST, coin, BARS);
 (async () => {
   const rows = [];
   for (const coin of COINS) {
