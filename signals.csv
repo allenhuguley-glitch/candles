@@ -4292,3 +4292,6 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-06T20:57:18Z,AMP-USD,early,early,early,blocked,no_cash,0.0004631,0.37,0.24,,,,,,,,,r1
 2026-12-06T20:57:18Z,AMP-USD,early,early-b,early,blocked,no_cash,0.0004631,0.37,0.24,,,,,,,,,r1
 2026-12-06T20:57:18Z,AMP-USD,early,early-bb,early,entered,,0.0004631,0.37,0.24,2026-12-06T20:58:07Z,0.0004644,0.0004621,0.0004644,0.498,48.8,0.281,AMP-USD|2026-12-06T20:58:07Z,r1
+2026-12-06T23:19:19Z,ZEC-USD,early,early,early,blocked,no_cash,822.63,0.20,0.44,,,,,,,,,r1
+2026-12-06T23:19:19Z,ZEC-USD,early,early-b,early,blocked,no_cash,822.63,0.20,0.44,,,,,,,,,r1
+2026-12-06T23:19:19Z,ZEC-USD,early,early-bb,early,entered,,822.63,0.20,0.44,2026-12-06T23:19:21Z,819.96,819.73,819.96,0.028,2.3,-0.325,ZEC-USD|2026-12-06T23:19:21Z,r1
