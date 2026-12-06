@@ -9,6 +9,7 @@
   "fees": {"taker": 0.9, "maker": 0.5},
   "book": {"enabled": true},
   "donchian": {"enabled": true, "runAfterUtc": "00:10"},
+  "supertrend": {"enabled": true, "period": 10, "mult": 3, "coins": {"AERO-USD": "both", "BILL-USD": "both", "RITUAL-USD": "both", "STRK-USD": "buy"}},
   "paper": {
     "enabled": true,
     "startCash": 1000,

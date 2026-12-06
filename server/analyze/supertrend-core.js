@@ -15,4 +15,12 @@ function supertrend(R, P = 10, M = 3) {
   }
   return {dir, line};
 }
-module.exports = {supertrend};
+/* Closed hourly bars from Coinbase's public candles (hours with no trades are missing), oldest first, plus the bar open right now (its open is the fill price of a signal made at the last close).
+   getJson(url) and REST are passed in (feed.js has both). nowMs and the 250 ms pause between calls are injectable for tests. */
+async function fetchHourly(getJson, REST, coin, nBars = 700, nowMs = Date.now(), pauseMs = 250) {
+  const H = 3600, end = Math.floor(nowMs / 1000 / H) * H, out = new Map(), iso = s => new Date(s * 1000).toISOString();
+  for (let from = end - nBars * H; from < end; from += 300 * H) { const to = Math.min(end, from + 300 * H), r = await getJson(`${REST}/products/${coin}/candles?granularity=3600&start=${iso(from)}&end=${iso(to)}`); for (const c of r) if (c[0] < end) out.set(c[0], {t: c[0], l: +c[1], h: +c[2], o: +c[3], c: +c[4]}); if (pauseMs) await new Promise(res => setTimeout(res, pauseMs)); }
+  const cur = await getJson(`${REST}/products/${coin}/candles?granularity=3600&start=${iso(end)}&end=${iso(end + H)}`);
+  return {closed: [...out.values()].sort((a, b) => a.t - b.t), open: cur.length ? {t: cur[0][0], o: +cur[0][3], c: +cur[0][4]} : null};
+}
+module.exports = {supertrend, fetchHourly};
