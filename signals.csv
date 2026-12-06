@@ -4250,3 +4250,9 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-06T14:45:30Z,SXT-USD,early,early,early,blocked,no_cash,0.006959,1.00,0.00,,,,,,,,,r1
 2026-12-06T14:45:30Z,SXT-USD,early,early-b,early,blocked,no_cash,0.006959,1.00,0.00,,,,,,,,,r1
 2026-12-06T14:45:30Z,SXT-USD,early,early-bb,early,missed,no_trade_in_time,0.006959,1.00,0.00,,,,,,,,,r1
+2026-12-06T15:21:57Z,AMP-USD,conf,conf,conf,blocked,no_cash,0.0004588,0.69,0.37,,,,,,,,,r1
+2026-12-06T15:21:57Z,AMP-USD,conf,conf-b,conf,entered,,0.0004588,0.69,0.37,2026-12-06T15:22:02Z,0.0004612,0.0004565,0.0004612,1.030,4.3,0.523,AMP-USD|2026-12-06T15:22:02Z,r1
+2026-12-06T15:21:57Z,AMP-USD,conf,conf-bb,conf,entered,,0.0004588,0.69,0.37,2026-12-06T15:22:02Z,0.0004612,0.0004565,0.0004612,1.030,4.3,0.523,AMP-USD|2026-12-06T15:22:02Z,r1
+2026-12-06T15:22:21Z,AMP-USD,early,early,early,blocked,no_cash,0.0004577,0.71,0.39,,,,,,,,,r1
+2026-12-06T15:22:21Z,AMP-USD,early,early-b,early,blocked,no_cash,0.0004577,0.71,0.39,,,,,,,,,r1
+2026-12-06T15:22:21Z,AMP-USD,early,early-bb,early,entered,,0.0004577,0.71,0.39,2026-12-06T15:22:23Z,0.0004576,0.0004573,0.0004576,0.066,2.1,-0.022,AMP-USD|2026-12-06T15:22:23Z,r1
