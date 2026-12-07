@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-07T05:26:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-07T05:41:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -89,9 +89,9 @@ Won = share of trades that ended ahead after fees. Needs to break even = the win
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 394 (394) | -1.63% | 428 (428) | -1.18% | building_bearish 305, btc_bearish 89, already_open 34 |
-| early | 341 (341) | -0.53% | 486 (486) | -1.83% | no_cash 454, already_open 32 |
-| early-b | 366 (366) | -1.56% | 461 (461) | -1.32% | building_bearish 305, no_cash 113, already_open 43 |
+| early-bb | 394 (394) | -1.63% | 429 (428) | -1.18% | building_bearish 306, btc_bearish 89, already_open 34 |
+| early | 341 (341) | -0.53% | 487 (486) | -1.83% | no_cash 455, already_open 32 |
+| early-b | 366 (366) | -1.56% | 462 (461) | -1.32% | building_bearish 306, no_cash 113, already_open 43 |
 | conf | 407 (407) | -1.06% | 99 (99) | -0.77% | no_cash 60, already_open 39 |
 | conf-b | 377 (377) | -1.18% | 131 (131) | -0.52% | building_bearish 92, already_open 38, no_cash 1 |
 | conf-bb | 323 (323) | -0.97% | 185 (185) | -1.03% | building_bearish 92, btc_bearish 64, already_open 29 |
