@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-07T02:11:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-07T02:26:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -79,7 +79,7 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | **Last 24 hours** | | | | | | | | | | |
 | conf-b | 23 | 39% | 70% | -37.21 | -1.62 | -2.33 | 9 | 9 | 5 | 0 |
 | conf-bb | 24 | 42% | 70% | -35.62 | -1.48 | -2.10 | 10 | 9 | 5 | 0 |
-| early-bb | 34 | 32% | 73% | -72.48 | -2.13 | -2.47 | 10 | 12 | 12 | 0 |
+| early-bb | 33 | 33% | 73% | -68.62 | -2.08 | -2.20 | 10 | 12 | 11 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
@@ -89,9 +89,9 @@ Won = share of trades that ended ahead after fees. Needs to break even = the win
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 393 (393) | -1.62% | 427 (427) | -1.19% | building_bearish 304, btc_bearish 89, already_open 34 |
-| early | 341 (341) | -0.53% | 484 (484) | -1.83% | no_cash 452, already_open 32 |
-| early-b | 366 (366) | -1.56% | 459 (459) | -1.32% | building_bearish 304, no_cash 112, already_open 43 |
+| early-bb | 393 (393) | -1.62% | 428 (427) | -1.19% | building_bearish 305, btc_bearish 89, already_open 34 |
+| early | 341 (341) | -0.53% | 485 (484) | -1.83% | no_cash 453, already_open 32 |
+| early-b | 366 (366) | -1.56% | 460 (459) | -1.32% | building_bearish 305, no_cash 112, already_open 43 |
 | conf | 407 (407) | -1.06% | 99 (99) | -0.77% | no_cash 60, already_open 39 |
 | conf-b | 377 (377) | -1.18% | 131 (131) | -0.52% | building_bearish 92, already_open 38, no_cash 1 |
 | conf-bb | 323 (323) | -0.97% | 185 (185) | -1.03% | building_bearish 92, btc_bearish 64, already_open 29 |
