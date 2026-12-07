@@ -1,6 +1,6 @@
 "use strict";
-/* supertrend-alert.js with a fake Coinbase and a fake clock. First look = baseline (no alert); a planted flip sends exactly one message with the next open as the price; the same hour is not repeated;
-   buy-only coins ignore a sell; after a gap only the latest missed flip is sent, marked LATE; failing fetches retry and send nothing; ntfy gets a high-priority post to the topic. */
+/* supertrend-alert.js with a fake Coinbase and a fake clock. First look = baseline (no alert); a flip on the forming hour sends exactly one message marked provisional; the same 10-minute slot is not repeated;
+   buy-only coins ignore a sell; after a gap the change is sent marked LATE; failing fetches retry and send nothing; ntfy gets a high-priority post to the topic. */
 const fs = require("fs"), os = require("os"), path = require("path");
 const {createSupertrendAlert} = require("../supertrend-alert"), {createNotifier} = require("../notify");
 let pass = true; const check = (n, ok, d) => { if (!ok) { pass = false; console.log("FAIL  " + n + (d ? "  " + d : "")); } };
@@ -18,22 +18,23 @@ const fake = (nowSec, hide = 0, fail = false) => async url => { if (fail) throw 
   const up = flips.find(f => f.d === 1), down = flips.find(f => f.d === -1 && f.i > up.i);
   check("fixture has an up flip and a later down flip", !!up && !!down, JSON.stringify(flips));
   let a = mk(); setHour(up.i - 3); await a.maybeRun(); check("first look baselines both coins without any alert", sent.length === 0 && logs.some(l => /AAA-USD baseline/.test(l)));
-  setHour(up.i + 1); await a.maybeRun();   // the clock is now just after the close of bar `up.i`
+  for (let h = up.i - 2; h <= up.i; h++) { setHour(h); await a.maybeRun(); }   // hour by hour; the forming bar `up.i` is the flip
   check("planted flip up: one BUY for AAA and one for BBB (buy mode)", sent.length === 2 && sent.every(s => /^BUY /.test(s.t)) && sent[0].pr === "high" && /chart_with_upwards/.test(sent[0].tags), JSON.stringify(sent));
-  check("message names the open as the fill and is not marked late", /BUY at the open \(/.test(sent[0].b) && !/LATE/.test(sent[0].b), sent[0] && sent[0].b);
-  await a.maybeRun(); check("same hour is not repeated", sent.length === 2);
-  clock += 10 * 60 * 1000; await a.maybeRun(); check("later in the same hour nothing new", sent.length === 2);
-  sent.length = 0; setHour(down.i + 1); await a.maybeRun();
+  check("message is provisional, gives a price and is not marked late", /provisional/.test(sent[0].b) && /BUY near /.test(sent[0].b) && !/LATE/.test(sent[0].b), sent[0] && sent[0].b);
+  await a.maybeRun(); check("same 10-minute slot is not repeated", sent.length === 2);
+  clock += 10 * 60 * 1000; await a.maybeRun(); check("next slot with no change sends nothing new", sent.length === 2);
+  let slots = 0; { const before = logs.length; clock += 10 * 60 * 1000; const r = await a.maybeRun(); slots = Array.isArray(r) ? 1 : 0; check("a check runs every 10 minutes (state.lastSlot advances)", a.state().lastSlot === Math.floor(clock / 1000 / 600) * 600, String(a.state().lastSlot)); }
+  for (let h = up.i + 1; h < down.i; h++) { setHour(h); await a.maybeRun(); } sent.length = 0; setHour(down.i); await a.maybeRun();
   check("flip down: SELL for AAA (both) but nothing for BBB (buy only)", sent.length === 1 && /^SELL AAA/.test(sent[0].t) && /chart_with_downwards/.test(sent[0].tags), JSON.stringify(sent));
-  // gap: a restarted alerter that was off across both flips reports only the latest, marked late
-  fs.writeFileSync(path.join(dir, "supertrend-state.json"), JSON.stringify({lastHour: 0, coins: {"AAA-USD": {lastBarT: bars[up.i - 2].t, dir: -1}, "BBB-USD": {lastBarT: bars[up.i - 2].t, dir: -1}}}));
+  // gap: a restarted alerter that last looked long ago (trend was up) reports the change, marked late
+  fs.writeFileSync(path.join(dir, "supertrend-state.json"), JSON.stringify({lastSlot: 0, coins: {"AAA-USD": {lastBarT: bars[up.i].t, dir: 1, at: clock / 1000 - 20 * H}, "BBB-USD": {lastBarT: bars[up.i].t, dir: 1, at: clock / 1000 - 20 * H}}}));
   sent.length = 0; const b = mk(); setHour(down.i + 6); await b.maybeRun();
-  check("after a gap: one message per coin for the latest missed flip, marked LATE", sent.length === 1 && /^SELL AAA/.test(sent[0].t) && /LATE/.test(sent[0].b), JSON.stringify(sent));
+  check("after a gap: AAA reports the change marked LATE, BBB (buy only) stays quiet", sent.length === 1 && /^SELL AAA/.test(sent[0].t) && /LATE/.test(sent[0].b), JSON.stringify(sent));
   // failing fetch: nothing sent, retried the next minute
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "cc-sa2-")), s2 = []; let ok = false;
   const c = createSupertrendAlert({supertrend: {coins: {"AAA-USD": "both"}}}, {dir: dir2, log: () => {}, getJson: async (...x) => { if (!ok) throw new Error("HTTP 500"); return fake(clock / 1000)(...x); }, send: async (...x) => { s2.push(x); }, now: () => clock});
-  setHour(up.i - 3); await c.maybeRun(); check("failed fetch sends nothing and does not mark the hour done", s2.length === 0 && c.state().lastHour === 0);
-  ok = true; clock += 60000; await c.maybeRun(); check("next minute retries and baselines", c.state().lastHour > 0 && c.state().coins["AAA-USD"]);
+  setHour(up.i - 3); await c.maybeRun(); check("failed fetch sends nothing and does not mark the hour done", s2.length === 0 && c.state().lastSlot === 0);
+  ok = true; clock += 60000; await c.maybeRun(); check("next minute retries and baselines", c.state().lastSlot > 0 && c.state().coins["AAA-USD"]);
   // ntfy posts to the topic with the priority header
   const posts = []; const n = createNotifier({ntfy: {topic: "tt"}}, () => {}, async (u, o) => { posts.push({u, o}); return {ok: true}; });
   await n.send("SELL AAA", "body", "tag", "high"); check("ntfy send posts to the topic with Priority high", posts.length === 1 && posts[0].u === "https://ntfy.sh/tt" && posts[0].o.headers.Priority === "high" && posts[0].o.headers.Title === "SELL AAA");

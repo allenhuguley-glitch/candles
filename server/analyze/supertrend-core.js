@@ -21,6 +21,6 @@ async function fetchHourly(getJson, REST, coin, nBars = 700, nowMs = Date.now(),
   const H = 3600, end = Math.floor(nowMs / 1000 / H) * H, out = new Map(), iso = s => new Date(s * 1000).toISOString();
   for (let from = end - nBars * H; from < end; from += 300 * H) { const to = Math.min(end, from + 300 * H), r = await getJson(`${REST}/products/${coin}/candles?granularity=3600&start=${iso(from)}&end=${iso(to)}`); for (const c of r) if (c[0] < end) out.set(c[0], {t: c[0], l: +c[1], h: +c[2], o: +c[3], c: +c[4]}); if (pauseMs) await new Promise(res => setTimeout(res, pauseMs)); }
   const cur = await getJson(`${REST}/products/${coin}/candles?granularity=3600&start=${iso(end)}&end=${iso(end + H)}`);
-  return {closed: [...out.values()].sort((a, b) => a.t - b.t), open: cur.length ? {t: cur[0][0], o: +cur[0][3], c: +cur[0][4]} : null};
+  return {closed: [...out.values()].sort((a, b) => a.t - b.t), open: cur.length ? {t: cur[0][0], l: +cur[0][1], h: +cur[0][2], o: +cur[0][3], c: +cur[0][4]} : null};
 }
 module.exports = {supertrend, fetchHourly};
