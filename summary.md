@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-07T02:41:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-07T02:56:19Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -75,23 +75,23 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | control | 427 | 9% | 61% | -907.53 | -2.13 | -2.13 | 40 | 64 | 301 | 22 |
 | early | 341 | 23% | 72% | -901.10 | -2.64 | -3.83 | 78 | 180 | 83 | 0 |
 | early-b | 365 | 25% | 71% | -900.20 | -2.47 | -3.81 | 93 | 183 | 88 | 1 |
-| early-bb | 392 | 28% | 71% | -897.64 | -2.29 | -3.41 | 107 | 178 | 106 | 1 |
+| early-bb | 393 | 27% | 71% | -901.04 | -2.29 | -3.41 | 107 | 178 | 107 | 1 |
 | **Last 24 hours** | | | | | | | | | | |
 | conf-b | 23 | 39% | 70% | -37.21 | -1.62 | -2.33 | 9 | 9 | 5 | 0 |
 | conf-bb | 24 | 42% | 70% | -35.62 | -1.48 | -2.10 | 10 | 9 | 5 | 0 |
-| early-bb | 33 | 33% | 73% | -68.62 | -2.08 | -2.20 | 10 | 12 | 11 | 0 |
+| early-bb | 34 | 32% | 72% | -72.02 | -2.12 | -2.47 | 10 | 12 | 12 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
-2641 lane rows are 1346 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+2642 lane rows are 1347 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 ## What each lane blocked vs bought (change after 15 min, before fees)
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 393 (393) | -1.62% | 428 (428) | -1.18% | building_bearish 305, btc_bearish 89, already_open 34 |
-| early | 341 (341) | -0.53% | 485 (485) | -1.81% | no_cash 453, already_open 32 |
-| early-b | 366 (366) | -1.56% | 460 (460) | -1.28% | building_bearish 305, no_cash 112, already_open 43 |
+| early-bb | 394 (393) | -1.62% | 428 (428) | -1.18% | building_bearish 305, btc_bearish 89, already_open 34 |
+| early | 341 (341) | -0.53% | 486 (485) | -1.81% | no_cash 454, already_open 32 |
+| early-b | 366 (366) | -1.56% | 461 (460) | -1.28% | building_bearish 305, no_cash 113, already_open 43 |
 | conf | 407 (407) | -1.06% | 99 (99) | -0.77% | no_cash 60, already_open 39 |
 | conf-b | 377 (377) | -1.18% | 131 (131) | -0.52% | building_bearish 92, already_open 38, no_cash 1 |
 | conf-bb | 323 (323) | -0.97% | 185 (185) | -1.03% | building_bearish 92, btc_bearish 64, already_open 29 |
