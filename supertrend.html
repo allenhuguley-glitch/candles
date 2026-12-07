@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Supertrend 1h</title>
+<style>
+:root{--bg:#0f1115;--card:#171a21;--ink:#e8eaee;--mute:#8b93a1;--line:#2a2f3a;--up:#2fbf71;--down:#e5534b;--warn:#e0a82e}
+@media (prefers-color-scheme:light){:root{--bg:#f4f5f7;--card:#fff;--ink:#14171c;--mute:#5d6572;--line:#d9dde4;--up:#12874a;--down:#c0332b;--warn:#a87400}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+h1{font-size:16px;margin:0}.mute{color:var(--mute);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.card{min-width:0;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:10px;padding:8px;font-variant-numeric:tabular-nums}
+.card.up{border-top-color:var(--up)}.card.down{border-top-color:var(--down)}.card.old{opacity:.55}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
+.head b{font-size:16px}.trend{font-size:15px;font-weight:700;white-space:nowrap}
+.up .trend{color:var(--up)}.down .trend{color:var(--down)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 6px;margin:6px 0 0;font-size:13px}dt{color:var(--mute)}dd{margin:0;text-align:right;white-space:nowrap}
+.note{color:var(--warn);font-size:12px}.note:not(:empty){margin-top:6px}
+.foot{color:var(--mute);font-size:12px;margin:8px 0 0}
+button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:13px;cursor:pointer}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div><h1>Supertrend (10, 3) · 1h</h1><div class="mute" id="stamp">loading...</div></div><button id="refresh">Refresh</button></div>
+<div class="grid" id="grid"></div>
+<p class="foot">UP = BUY / hold, DOWN = SELL / stay out. Includes the forming hour, so a new flip can reverse. Not a forecast: it lost money after fees in a 12-coin test.</p>
+</main>
+<script>
+"use strict";
+const REST = "https://api.exchange.coinbase.com", H = 3600, BARS = 400;
+const DEFAULT = ["AERO-USD", "BILL-USD", "RITUAL-USD", "STRK-USD"];
+const asked = (new URLSearchParams(location.search).get("coins") || "").toUpperCase().split(",").map(s => s.trim()).filter(s => /^[A-Z0-9]{1,12}(-USD)?$/.test(s)).map(s => (s.endsWith("-USD") ? s : s + "-USD"));
+const COINS = asked.length ? [...new Set(asked)].slice(0, 12) : DEFAULT;
+
+// same calculation as server/analyze/supertrend-core.js
+function supertrend(R, P = 10, M = 3) {
+  const n = R.length, dir = new Int8Array(n), line = new Float64Array(n).fill(NaN); let atr = NaN, fu = NaN, fl = NaN, d = 0, trSum = 0;
+  for (let i = 1; i < n; i++) {
+    const tr = Math.max(R[i].h - R[i].l, Math.abs(R[i].h - R[i - 1].c), Math.abs(R[i].l - R[i - 1].c));
+    if (i <= P) { trSum += tr; if (i === P) atr = trSum / P; else continue; } else atr = (atr * (P - 1) + tr) / P;
+    const hl2 = (R[i].h + R[i].l) / 2, bu = hl2 + M * atr, bl = hl2 - M * atr, pu = fu, pl = fl;
+    if (!(pu === pu)) { fu = bu; fl = bl; d = R[i].c >= hl2 ? 1 : -1; dir[i] = d; line[i] = d === 1 ? fl : fu; continue; }
+    fu = bu < pu || R[i - 1].c > pu ? bu : pu; fl = bl > pl || R[i - 1].c < pl ? bl : pl;
+    d = R[i].c > pu ? 1 : R[i].c < pl ? -1 : d; dir[i] = d; line[i] = d === 1 ? fl : fu;
+  }
+  return {dir, line};
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function getJson(url) {
+  for (let k = 0; ; k++) {
+    const r = await fetch(url);
+    if (r.ok) return r.json();
+    if (r.status !== 429 || k >= 3) throw new Error("Coinbase said HTTP " + r.status);
+    await sleep(1000 * (k + 1));
+  }
+}
+
+async function load(coin) {
+  const end = Math.floor(Date.now() / 1000 / H) * H, bars = new Map(), iso = s => new Date(s * 1000).toISOString();
+  const url = (a, b) => `${REST}/products/${coin}/candles?granularity=3600&start=${iso(a)}&end=${iso(b)}`;
+  const add = rows => { for (const c of rows) bars.set(c[0], {t: c[0], l: +c[1], h: +c[2], c: +c[4]}); };
+  for (let from = end - BARS * H; from < end; from += 300 * H) { add((await getJson(url(from, Math.min(end, from + 300 * H)))).filter(c => c[0] < end)); await sleep(150); }
+  const closed = bars.size;
+  if (closed < 60) throw new Error("only " + closed + " hours of history");
+  add((await getJson(url(end, end + H))).filter(c => c[0] === end));
+  const S = [...bars.values()].sort((a, b) => a.t - b.t), {dir, line} = supertrend(S), n = S.length - 1;
+  let f = n; while (f > 0 && dir[f - 1] === dir[n]) f--;
+  const flipped = f > 0 && dir[f - 1] !== 0;
+  return {dir: dir[n], price: S[n].c, line: line[n], flipT: flipped ? S[f].t : null, provisional: flipped && S[f].t === end};
+}
+
+const px = v => (v >= 1 ? v.toFixed(4) : v.toPrecision(4));
+const when = t => { const d = new Date(t * 1000); return (d.getMonth() + 1) + "/" + d.getDate() + " " + d.toLocaleTimeString([], {hour: "numeric"}); };
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const cards = {};
+
+function draw(coin, r, error) {
+  const c = cards[coin];
+  if (error) {                                     // keep the last good numbers, greyed, and say why
+    c.box.className = "card old " + c.side; c.note.textContent = "Not updated: " + error; return;
+  }
+  c.side = r.dir === 1 ? "up" : "down";
+  c.box.className = "card " + c.side;
+  c.trend.textContent = r.dir === 1 ? "▲ UP" : "▼ DOWN";
+  const gap = (r.price / r.line - 1) * 100;
+  const ago = r.flipT == null ? null : Math.max(0, Math.floor(Date.now() / 1000 / H - (r.flipT / H + 1)));
+  const rows = [["Price", px(r.price)], ["Line", px(r.line)], ["Gap", (gap >= 0 ? "+" : "") + gap.toFixed(1) + "%"],
+    ["Flip", r.flipT == null ? "older" : when(r.flipT)], ["Age", r.provisional ? "forming" : ago == null ? "-" : ago + " h"]];
+  c.list.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", "", k), el("dd", "", v)]));
+  c.note.textContent = r.provisional ? "Provisional flip" : "";
+}
+
+for (const coin of COINS) {
+  const box = el("div", "card"), head = el("div", "head"), trend = el("span", "trend", "..."), list = el("dl"), note = el("div", "note");
+  head.append(el("b", "", coin.replace(/-USD$/, "")), trend); box.append(head, list, note);
+  document.getElementById("grid").append(box); cards[coin] = {box, trend, list, note, side: ""};
+}
+
+let busy = false;
+async function refresh() {
+  if (busy) return; busy = true;
+  let bad = 0;
+  for (const coin of COINS) { try { draw(coin, await load(coin)); } catch (e) { bad++; draw(coin, null, e.message); } }
+  document.getElementById("stamp").textContent = "Checked " + new Date().toLocaleTimeString() + (bad ? " · " + bad + " coin(s) failed" : "");
+  busy = false;
+}
+document.getElementById("refresh").onclick = refresh;
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 60000);
+refresh();
+</script>
+</body>
+</html>
