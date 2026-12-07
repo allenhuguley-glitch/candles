@@ -4703,3 +4703,6 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-07T23:24:03Z,RITUAL-USD,early,early-b,early,missed,no_trade_in_time,0.0577,0.52,-0.05,,,,,,,,,r1
 2026-12-07T23:24:03Z,RITUAL-USD,early,early-bb,early,missed,no_trade_in_time,0.0577,0.52,-0.05,,,,,,,,,r1
 2026-12-07T23:25:50Z,RITUAL-USD,control,control,control,entered,,0.059,0.98,-0.16,2026-12-07T23:26:17Z,0.0584,0.05839,0.0584,0.017,27.3,-1.017,RITUAL-USD|2026-12-07T23:26:17Z,r1
+2026-12-07T23:34:10Z,FIGHT-USD,control,control,control,entered,,0.02343,0.13,-0.41,2026-12-07T23:34:20Z,0.02343,0.02337,0.02343,0.257,9.6,0.000,FIGHT-USD|2026-12-07T23:34:20Z,r1
+2026-12-07T23:40:29Z,VVV-USD,control,control,control,entered,,23.9488,0.37,-0.26,2026-12-07T23:40:36Z,23.9763,23.9589,23.9763,0.073,6.5,0.115,VVV-USD|2026-12-07T23:40:36Z,r1
+2026-12-07T23:44:10Z,FIGHT-USD,control,control,control,entered,,0.02349,0.03,-0.29,2026-12-07T23:44:22Z,0.02349,0.02342,0.02349,0.299,12.0,0.000,FIGHT-USD|2026-12-07T23:44:22Z,r1
