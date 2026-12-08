@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-08T05:01:13Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-08T05:16:13Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -69,7 +69,7 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 424 | 23% | 68% | -940.12 | -2.22 | -3.08 | 98 | 162 | 160 | 4 |
 | conf-b | 392 | 25% | 69% | -862.54 | -2.20 | -3.10 | 96 | 155 | 138 | 3 |
 | conf-bb | 336 | 26% | 69% | -715.45 | -2.13 | -3.08 | 87 | 131 | 115 | 3 |
-| control | 649 | 8% | 61% | -1369.90 | -2.11 | -2.13 | 48 | 71 | 495 | 35 |
+| control | 650 | 8% | 61% | -1372.38 | -2.11 | -2.13 | 48 | 71 | 496 | 35 |
 | early | 359 | 22% | 71% | -954.67 | -2.66 | -3.81 | 78 | 187 | 93 | 1 |
 | early-b | 378 | 25% | 71% | -939.58 | -2.49 | -3.80 | 93 | 189 | 95 | 1 |
 | early-bb | 405 | 27% | 70% | -937.69 | -2.32 | -3.42 | 107 | 184 | 113 | 1 |
@@ -77,14 +77,14 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 14 | 0% | 100% | -39.98 | -2.86 | -3.37 | 0 | 5 | 9 | 0 |
 | conf-b | 12 | 0% | 100% | -32.29 | -2.69 | -2.96 | 0 | 4 | 8 | 0 |
 | conf-bb | 10 | 0% | 100% | -27.00 | -2.70 | -3.37 | 0 | 4 | 6 | 0 |
-| control | 222 | 5% | 63% | -462.37 | -2.08 | -2.14 | 8 | 7 | 194 | 13 |
+| control | 223 | 4% | 63% | -464.85 | -2.08 | -2.15 | 8 | 7 | 195 | 13 |
 | early | 18 | 0% | 100% | -53.57 | -2.98 | -3.12 | 0 | 7 | 10 | 1 |
 | early-b | 13 | 0% | 100% | -39.37 | -3.03 | -3.72 | 0 | 6 | 7 | 0 |
 | early-bb | 12 | 0% | 100% | -36.65 | -3.05 | -3.84 | 0 | 6 | 6 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
-2943 lane rows are 1593 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+2944 lane rows are 1594 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 ## What each lane blocked vs bought (change after 15 min, before fees)
 
