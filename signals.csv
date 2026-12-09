@@ -4967,3 +4967,10 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-09T01:59:23Z,VVV-USD,control,control,control,entered,,22.7406,,0.09,2026-12-09T01:59:52Z,22.7667,22.7568,22.7667,0.044,28.5,0.115,VVV-USD|2026-12-09T01:59:52Z,r1
 2026-12-09T02:09:23Z,VVV-USD,control,control,control,entered,,22.6605,-0.35,-0.40,2026-12-09T02:09:36Z,22.6519,22.644,22.6519,0.035,12.7,-0.038,VVV-USD|2026-12-09T02:09:36Z,r1
 2026-12-09T02:19:24Z,VVV-USD,control,control,control,entered,,22.545,0.36,0.10,2026-12-09T02:19:30Z,22.5283,22.5139,22.5283,0.064,6.3,-0.074,VVV-USD|2026-12-09T02:19:30Z,r1
+2026-12-09T02:36:31Z,RITUAL-USD,control,control,control,entered,,0.04592,,-0.16,2026-12-09T02:37:14Z,0.04591,0.04491,0.04591,2.227,43.2,-0.022,RITUAL-USD|2026-12-09T02:37:14Z,r1
+2026-12-09T02:41:20Z,RITUAL-USD,early,early,early,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
+2026-12-09T02:41:20Z,RITUAL-USD,early,early-b,early,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
+2026-12-09T02:41:20Z,RITUAL-USD,early,early-bb,early,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
+2026-12-09T02:41:20Z,RITUAL-USD,conf,conf,conf,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
+2026-12-09T02:41:20Z,RITUAL-USD,conf,conf-b,conf,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
+2026-12-09T02:41:20Z,RITUAL-USD,conf,conf-bb,conf,missed,no_trade_in_time,0.04546,0.76,0.28,,,,,,,,,r1
