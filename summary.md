@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-12T05:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-12T06:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -64,18 +64,18 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 432 | 23% | 68% | -966.17 | -2.24 | -3.08 | 98 | 165 | 165 | 4 |
 | conf-b | 395 | 25% | 69% | -873.00 | -2.21 | -3.10 | 96 | 156 | 140 | 3 |
 | conf-bb | 339 | 26% | 69% | -725.92 | -2.14 | -3.08 | 87 | 132 | 117 | 3 |
-| control | 817 | 7% | 61% | -1728.93 | -2.12 | -2.13 | 53 | 73 | 646 | 45 |
+| control | 818 | 7% | 61% | -1732.82 | -2.12 | -2.13 | 53 | 73 | 647 | 45 |
 | early | 367 | 22% | 71% | -974.76 | -2.66 | -3.81 | 78 | 188 | 100 | 1 |
 | early-b | 379 | 25% | 71% | -942.08 | -2.49 | -3.79 | 93 | 189 | 96 | 1 |
 | early-bb | 406 | 27% | 70% | -940.19 | -2.32 | -3.41 | 107 | 184 | 114 | 1 |
 | **Last 24 hours** | | | | | | | | | | |
 | conf | 1 | 0% | 100% | -2.36 | -2.35 | -2.35 | 0 | 0 | 1 | 0 |
-| control | 4 | 0% | 100% | -9.47 | -2.37 | -2.38 | 0 | 0 | 4 | 0 |
+| control | 5 | 0% | 100% | -13.36 | -2.67 | -2.40 | 0 | 0 | 5 | 0 |
 | early | 1 | 0% | 100% | -2.36 | -2.35 | -2.35 | 0 | 0 | 1 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
-3135 lane rows are 1769 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+3136 lane rows are 1770 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 ## What each lane blocked vs bought (change after 15 min, before fees)
 
