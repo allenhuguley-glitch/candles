@@ -5225,3 +5225,15 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-13T00:12:26Z,RITUAL-USD,conf,conf,conf,blocked,already_open,0.05865,0.69,0.01,,,,,,,,,r1
 2026-12-13T00:12:26Z,RITUAL-USD,conf,conf-b,conf,blocked,already_open,0.05865,0.69,0.01,,,,,,,,,r1
 2026-12-13T00:12:26Z,RITUAL-USD,conf,conf-bb,conf,blocked,already_open,0.05865,0.69,0.01,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,early,early,early,missed,no_trade_in_time,0.0576,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,early,early-b,early,missed,no_trade_in_time,0.0576,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,early,early-bb,early,missed,no_trade_in_time,0.0576,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,conf,conf,conf,missed,no_trade_in_time,0.05763,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,conf,conf-b,conf,missed,no_trade_in_time,0.05763,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:07:40Z,RITUAL-USD,conf,conf-bb,conf,missed,no_trade_in_time,0.05763,0.02,0.05,,,,,,,,,r1
+2026-12-13T01:22:12Z,RITUAL-USD,early,early,early,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
+2026-12-13T01:22:12Z,RITUAL-USD,early,early-b,early,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
+2026-12-13T01:22:12Z,RITUAL-USD,early,early-bb,early,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
+2026-12-13T01:22:12Z,RITUAL-USD,conf,conf,conf,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
+2026-12-13T01:22:12Z,RITUAL-USD,conf,conf-b,conf,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
+2026-12-13T01:22:12Z,RITUAL-USD,conf,conf-bb,conf,entered,,0.05716,0.68,0.19,2026-12-13T01:22:18Z,0.05743,0.05737,0.05743,0.105,6.1,0.472,RITUAL-USD|2026-12-13T01:22:18Z,r1
