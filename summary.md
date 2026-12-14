@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-14T16:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-14T16:23:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -72,9 +72,9 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | early-b | 430 | 24% | 70% | -1045.77 | -2.43 | -3.43 | 103 | 201 | 124 | 2 |
 | early-bb | 454 | 26% | 70% | -1034.44 | -2.28 | -3.19 | 117 | 196 | 139 | 2 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 23 | 22% | 65% | -44.48 | -1.93 | -2.21 | 5 | 6 | 12 | 0 |
-| conf-b | 16 | 19% | 67% | -36.33 | -2.27 | -2.83 | 3 | 6 | 7 | 0 |
-| conf-bb | 16 | 19% | 67% | -36.33 | -2.27 | -2.83 | 3 | 6 | 7 | 0 |
+| conf | 22 | 23% | 65% | -42.92 | -1.95 | -2.36 | 5 | 6 | 11 | 0 |
+| conf-b | 15 | 20% | 68% | -34.76 | -2.32 | -3.16 | 3 | 6 | 6 | 0 |
+| conf-bb | 15 | 20% | 68% | -34.76 | -2.32 | -3.16 | 3 | 6 | 6 | 0 |
 | early | 32 | 13% | 65% | -76.52 | -2.39 | -2.61 | 4 | 8 | 20 | 0 |
 | early-b | 23 | 13% | 67% | -59.51 | -2.59 | -3.16 | 3 | 8 | 12 | 0 |
 | early-bb | 23 | 13% | 67% | -59.51 | -2.59 | -3.16 | 3 | 8 | 12 | 0 |
