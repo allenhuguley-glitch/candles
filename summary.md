@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-15T20:23:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-15T20:38:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -65,32 +65,34 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | Lane | Trades | Won | Needs to break even | Net $ | Avg net % | Median net % | Target | Stop | Bearish | Time |
 |---|---|---|---|---|---|---|---|---|---|---|
 | **All time** | | | | | | | | | | |
-| conf | 495 | 22% | 68% | -1094.56 | -2.21 | -2.85 | 107 | 176 | 207 | 5 |
-| conf-b | 443 | 23% | 68% | -972.48 | -2.20 | -2.97 | 103 | 165 | 171 | 4 |
-| conf-bb | 383 | 25% | 68% | -817.23 | -2.13 | -2.93 | 93 | 141 | 145 | 4 |
+| conf | 496 | 22% | 68% | -1098.43 | -2.21 | -2.85 | 107 | 177 | 207 | 5 |
+| conf-b | 444 | 23% | 68% | -976.35 | -2.20 | -2.99 | 103 | 166 | 171 | 4 |
+| conf-bb | 384 | 24% | 68% | -821.09 | -2.14 | -2.94 | 93 | 142 | 145 | 4 |
 | control | 853 | 7% | 61% | -1808.45 | -2.12 | -2.14 | 54 | 74 | 678 | 47 |
-| early | 447 | 20% | 70% | -1152.12 | -2.58 | -3.43 | 89 | 206 | 149 | 3 |
-| early-b | 431 | 24% | 70% | -1047.12 | -2.43 | -3.43 | 103 | 201 | 125 | 2 |
-| early-bb | 455 | 26% | 70% | -1035.78 | -2.28 | -3.19 | 117 | 196 | 140 | 2 |
+| early | 449 | 20% | 70% | -1160.36 | -2.58 | -3.44 | 89 | 208 | 149 | 3 |
+| early-b | 433 | 24% | 70% | -1055.35 | -2.44 | -3.43 | 103 | 203 | 125 | 2 |
+| early-bb | 457 | 26% | 70% | -1044.02 | -2.28 | -3.19 | 117 | 198 | 140 | 2 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 2 | 0% | 100% | -6.23 | -3.12 | -3.12 | 0 | 1 | 1 | 0 |
-| conf-b | 1 | 0% | 100% | -1.96 | -1.96 | -1.96 | 0 | 0 | 1 | 0 |
-| conf-bb | 1 | 0% | 100% | -1.96 | -1.96 | -1.96 | 0 | 0 | 1 | 0 |
-| early | 3 | 0% | 100% | -12.43 | -4.15 | -3.11 | 0 | 1 | 1 | 1 |
+| conf | 3 | 0% | 100% | -10.10 | -3.37 | -3.87 | 0 | 2 | 1 | 0 |
+| conf-b | 2 | 0% | 100% | -5.83 | -2.91 | -2.91 | 0 | 1 | 1 | 0 |
+| conf-bb | 2 | 0% | 100% | -5.83 | -2.91 | -2.91 | 0 | 1 | 1 | 0 |
+| early | 5 | 0% | 100% | -20.67 | -4.13 | -3.87 | 0 | 3 | 1 | 1 |
+| early-b | 2 | 0% | 100% | -8.24 | -4.12 | -4.12 | 0 | 2 | 0 | 0 |
+| early-bb | 2 | 0% | 100% | -8.24 | -4.12 | -4.12 | 0 | 2 | 0 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
-3507 lane rows are 1919 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+3516 lane rows are 1921 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 ## What each lane blocked vs bought (change after 15 min, before fees)
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 456 (456) | -1.47% | 483 (483) | -1.13% | building_bearish 347, btc_bearish 93, already_open 42, building_unknown 1 |
-| early | 447 (447) | -0.62% | 496 (496) | -1.86% | no_cash 455, already_open 41 |
-| early-b | 432 (432) | -1.41% | 512 (512) | -1.21% | building_bearish 347, no_cash 113, already_open 51, building_unknown 1 |
-| conf | 492 (492) | -1.12% | 104 (104) | -0.85% | no_cash 60, already_open 44 |
-| conf-b | 440 (440) | -1.25% | 158 (158) | -0.61% | building_bearish 114, already_open 43, no_cash 1 |
-| conf-bb | 380 (380) | -1.09% | 218 (218) | -1.09% | building_bearish 114, btc_bearish 70, already_open 34 |
+| early-bb | 458 (456) | -1.47% | 483 (483) | -1.13% | building_bearish 347, btc_bearish 93, already_open 42, building_unknown 1 |
+| early | 449 (447) | -0.62% | 496 (496) | -1.86% | no_cash 455, already_open 41 |
+| early-b | 434 (432) | -1.41% | 512 (512) | -1.21% | building_bearish 347, no_cash 113, already_open 51, building_unknown 1 |
+| conf | 493 (492) | -1.12% | 104 (104) | -0.85% | no_cash 60, already_open 44 |
+| conf-b | 441 (440) | -1.25% | 158 (158) | -0.61% | building_bearish 114, already_open 43, no_cash 1 |
+| conf-bb | 381 (380) | -1.09% | 218 (218) | -1.09% | building_bearish 114, btc_bearish 70, already_open 34 |
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).
