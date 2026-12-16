@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-16T02:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-16T03:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -41,23 +41,23 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 
 ## Flags: Last 24 hours
 
-14 flags logged.
+13 flags logged.
 
 | Group | After 1 min | After 5 min | After 15 min |
 |---|---|---|---|
-| All flags (14) | 14 · 43% up · med -0.48% · 21% net+ · med net -1.88% | 14 · 36% up · med -0.60% · 29% net+ · med net -2.00% | 14 · 21% up · med -2.43% · 7% net+ · med net -3.83% |
-| Early (13) | 13 · 46% up · med -0.35% · 23% net+ · med net -1.75% | 13 · 38% up · med -0.05% · 31% net+ · med net -1.45% | 13 · 23% up · med -2.80% · 8% net+ · med net -4.20% |
+| All flags (13) | 13 · 38% up · med -0.61% · 23% net+ · med net -2.01% | 13 · 31% up · med -1.15% · 31% net+ · med net -2.55% | 13 · 15% up · med -2.80% · 8% net+ · med net -4.20% |
+| Early (12) | 12 · 42% up · med -0.48% · 25% net+ · med net -1.88% | 12 · 33% up · med -0.60% · 33% net+ · med net -2.00% | 12 · 17% up · med -2.97% · 8% net+ · med net -4.37% |
 | Confirmed (1) | 1 · 0% up · med -2.31% · 0% net+ · med net -3.71% | 1 · 0% up · med -2.66% · 0% net+ · med net -4.06% | 1 · 0% up · med -1.19% · 0% net+ · med net -2.59% |
 | Early, Building not bearish (7) | 7 · 57% up · med +0.21% · 29% net+ · med net -1.19% | 7 · 29% up · med -2.52% · 29% net+ · med net -3.92% | 7 · 0% up · med -4.26% · 0% net+ · med net -5.66% |
-| Early, Building bearish (6) | 6 · 33% up · med -0.48% · 17% net+ · med net -1.88% | 6 · 50% up · med +0.19% · 33% net+ · med net -1.21% | 6 · 50% up · med +0.35% · 17% net+ · med net -1.05% |
+| Early, Building bearish (5) | 5 · 20% up · med -0.61% · 20% net+ · med net -2.01% | 5 · 40% up · med +0.00% · 40% net+ · med net -1.40% | 5 · 40% up · med +0.00% · 20% net+ · med net -1.40% |
 | Confirmed, Building not bearish (1) | 1 · 0% up · med -2.31% · 0% net+ · med net -3.71% | 1 · 0% up · med -2.66% · 0% net+ · med net -4.06% | 1 · 0% up · med -1.19% · 0% net+ · med net -2.59% |
-| Flags while Bitcoin Building not bearish (13) | 13 · 38% up · med -0.61% · 23% net+ · med net -2.01% | 13 · 38% up · med -0.05% · 31% net+ · med net -1.45% | 13 · 23% up · med -2.06% · 8% net+ · med net -3.46% |
+| Flags while Bitcoin Building not bearish (12) | 12 · 33% up · med -1.46% · 25% net+ · med net -2.86% | 12 · 33% up · med -1.03% · 33% net+ · med net -2.43% | 12 · 17% up · med -2.43% · 8% net+ · med net -3.83% |
 | Flags while Bitcoin Building bearish (1) | 1 · 100% up · med +0.21% · 0% net+ · med net -1.19% | 1 · 0% up · med -1.15% · 0% net+ · med net -2.55% | 1 · 0% up · med -6.87% · 0% net+ · med net -8.27% |
 
 | Coin | Flags | 5 min | 15 min |
 |---|---|---|---|
 | FIGHT-USD | 3 | 3 · 33% up · med -2.66% · 33% net+ · med net -4.06% | 3 · 33% up · med -1.19% · 33% net+ · med net -2.59% |
-| RITUAL-USD | 11 | 11 · 36% up · med -0.05% · 27% net+ · med net -1.45% | 11 · 18% up · med -2.80% · 0% net+ · med net -4.20% |
+| RITUAL-USD | 10 | 10 · 30% up · med -0.60% · 30% net+ · med net -2.00% | 10 · 10% up · med -3.23% · 0% net+ · med net -4.63% |
 
 ## Paper trader (pretend money, fees included)
 
