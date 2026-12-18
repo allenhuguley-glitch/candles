@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-18T05:38:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-18T05:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -41,24 +41,24 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 
 ## Flags: Last 24 hours
 
-15 flags logged.
+14 flags logged.
 
 | Group | After 1 min | After 5 min | After 15 min |
 |---|---|---|---|
-| All flags (15) | 15 · 13% up · med -0.61% · 0% net+ · med net -2.01% | 15 · 7% up · med -0.92% · 0% net+ · med net -2.32% | 15 · 27% up · med -0.97% · 13% net+ · med net -2.37% |
-| Early (8) | 8 · 13% up · med -1.16% · 0% net+ · med net -2.56% | 8 · 13% up · med -0.93% · 0% net+ · med net -2.33% | 8 · 25% up · med -1.43% · 13% net+ · med net -2.83% |
+| All flags (14) | 14 · 14% up · med -0.56% · 0% net+ · med net -1.96% | 14 · 7% up · med -0.92% · 0% net+ · med net -2.32% | 14 · 29% up · med -0.97% · 14% net+ · med net -2.37% |
+| Early (7) | 7 · 14% up · med -0.97% · 0% net+ · med net -2.37% | 7 · 14% up · med -0.92% · 0% net+ · med net -2.32% | 7 · 29% up · med -1.07% · 14% net+ · med net -2.47% |
 | Confirmed (7) | 7 · 14% up · med -0.52% · 0% net+ · med net -1.92% | 7 · 0% up · med -0.92% · 0% net+ · med net -2.32% | 7 · 29% up · med -0.97% · 14% net+ · med net -2.37% |
-| Early, Building not bearish (7) | 7 · 0% up · med -1.35% · 0% net+ · med net -2.75% | 7 · 0% up · med -0.95% · 0% net+ · med net -2.35% | 7 · 14% up · med -1.79% · 14% net+ · med net -3.19% |
+| Early, Building not bearish (6) | 6 · 0% up · med -1.16% · 0% net+ · med net -2.56% | 6 · 0% up · med -0.93% · 0% net+ · med net -2.33% | 6 · 17% up · med -1.43% · 17% net+ · med net -2.83% |
 | Early, Building bearish (1) | 1 · 100% up · med +0.49% · 0% net+ · med net -0.90% | 1 · 100% up · med +0.23% · 0% net+ · med net -1.17% | 1 · 100% up · med +1.34% · 0% net+ · med net -0.06% |
 | Confirmed, Building not bearish (5) | 5 · 0% up · med -0.61% · 0% net+ · med net -2.01% | 5 · 0% up · med -0.92% · 0% net+ · med net -2.32% | 5 · 20% up · med -0.97% · 20% net+ · med net -2.37% |
 | Confirmed, Building bearish (2) | 2 · 50% up · med -0.06% · 0% net+ · med net -1.46% | 2 · 0% up · med -0.47% · 0% net+ · med net -1.87% | 2 · 50% up · med -0.02% · 0% net+ · med net -1.42% |
 | Flags while Bitcoin Building not bearish (12) | 12 · 8% up · med -0.56% · 0% net+ · med net -1.96% | 12 · 0% up · med -0.93% · 0% net+ · med net -2.33% | 12 · 25% up · med -0.97% · 17% net+ · med net -2.37% |
-| Flags while Bitcoin Building bearish (3) | 3 · 33% up · med -1.78% · 0% net+ · med net -3.18% | 3 · 33% up · med -0.31% · 0% net+ · med net -1.71% | 3 · 33% up · med -1.81% · 0% net+ · med net -3.21% |
+| Flags while Bitcoin Building bearish (2) | 2 · 50% up · med -0.74% · 0% net+ · med net -2.14% | 2 · 50% up · med -0.04% · 0% net+ · med net -1.44% | 2 · 50% up · med -0.24% · 0% net+ · med net -1.64% |
 
 | Coin | Flags | 5 min | 15 min |
 |---|---|---|---|
 | FIGHT-USD | 3 | 3 · 0% up · med -0.68% · 0% net+ · med net -2.08% | 3 · 0% up · med -1.79% · 0% net+ · med net -3.19% |
-| RITUAL-USD | 12 | 12 · 8% up · med -0.93% · 0% net+ · med net -2.33% | 12 · 33% up · med -0.96% · 17% net+ · med net -2.36% |
+| RITUAL-USD | 11 | 11 · 9% up · med -0.92% · 0% net+ · med net -2.32% | 11 · 36% up · med -0.95% · 18% net+ · med net -2.35% |
 
 ## Paper trader (pretend money, fees included)
 
@@ -76,8 +76,8 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 6 | 17% | 65% | -13.42 | -2.24 | -3.11 | 1 | 1 | 4 | 0 |
 | conf-b | 5 | 20% | 68% | -12.02 | -2.40 | -3.36 | 1 | 1 | 3 | 0 |
 | conf-bb | 5 | 20% | 68% | -12.02 | -2.40 | -3.36 | 1 | 1 | 3 | 0 |
-| early | 8 | 13% | 65% | -19.47 | -2.43 | -2.48 | 1 | 2 | 5 | 0 |
-| early-b | 7 | 14% | 67% | -17.61 | -2.52 | -2.86 | 1 | 2 | 4 | 0 |
+| early | 7 | 14% | 67% | -17.55 | -2.51 | -2.86 | 1 | 2 | 4 | 0 |
+| early-b | 6 | 17% | 69% | -15.69 | -2.62 | -3.08 | 1 | 2 | 3 | 0 |
 | early-bb | 5 | 20% | 71% | -13.59 | -2.72 | -3.30 | 1 | 2 | 2 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
