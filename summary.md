@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-19T02:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-19T03:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -41,25 +41,25 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 
 ## Flags: Last 24 hours
 
-48 flags logged.
+47 flags logged.
 
 | Group | After 1 min | After 5 min | After 15 min |
 |---|---|---|---|
-| All flags (48) | 48 · 19% up · med -0.57% · 2% net+ · med net -1.97% | 48 · 27% up · med -0.83% · 8% net+ · med net -2.24% | 48 · 25% up · med -1.23% · 6% net+ · med net -2.63% |
-| Early (25) | 25 · 24% up · med -0.51% · 4% net+ · med net -1.91% | 25 · 28% up · med -1.19% · 4% net+ · med net -2.59% | 25 · 24% up · med -1.24% · 8% net+ · med net -2.64% |
+| All flags (47) | 47 · 17% up · med -0.59% · 2% net+ · med net -1.99% | 47 · 26% up · med -0.86% · 9% net+ · med net -2.26% | 47 · 23% up · med -1.24% · 6% net+ · med net -2.64% |
+| Early (24) | 24 · 21% up · med -0.55% · 4% net+ · med net -1.95% | 24 · 25% up · med -1.42% · 4% net+ · med net -2.81% | 24 · 21% up · med -1.31% · 8% net+ · med net -2.71% |
 | Confirmed (23) | 23 · 13% up · med -0.76% · 0% net+ · med net -2.16% | 23 · 26% up · med -0.81% · 13% net+ · med net -2.21% | 23 · 26% up · med -1.22% · 4% net+ · med net -2.62% |
 | Early, Building not bearish (18) | 18 · 22% up · med -0.55% · 6% net+ · med net -1.95% | 18 · 33% up · med -1.42% · 6% net+ · med net -2.81% | 18 · 22% up · med -1.31% · 11% net+ · med net -2.71% |
-| Early, Building bearish (7) | 7 · 29% up · med -0.22% · 0% net+ · med net -1.62% | 7 · 14% up · med -0.76% · 0% net+ · med net -2.16% | 7 · 29% up · med -1.10% · 0% net+ · med net -2.50% |
+| Early, Building bearish (6) | 6 · 17% up · med -0.41% · 0% net+ · med net -1.81% | 6 · 0% up · med -1.30% · 0% net+ · med net -2.70% | 6 · 17% up · med -1.50% · 0% net+ · med net -2.90% |
 | Confirmed, Building not bearish (21) | 21 · 14% up · med -0.76% · 0% net+ · med net -2.16% | 21 · 24% up · med -0.86% · 10% net+ · med net -2.26% | 21 · 24% up · med -1.22% · 5% net+ · med net -2.62% |
 | Confirmed, Building bearish (2) | 2 · 0% up · med -0.66% · 0% net+ · med net -2.06% | 2 · 50% up · med +0.98% · 50% net+ · med net -0.42% | 2 · 50% up · med -0.23% · 0% net+ · med net -1.63% |
 | Flags while Bitcoin Building not bearish (44) | 44 · 16% up · med -0.57% · 2% net+ · med net -1.97% | 44 · 25% up · med -0.83% · 7% net+ · med net -2.24% | 44 · 23% up · med -1.35% · 5% net+ · med net -2.75% |
-| Flags while Bitcoin Building bearish (4) | 4 · 50% up · med -0.63% · 0% net+ · med net -2.03% | 4 · 50% up · med -0.48% · 25% net+ · med net -1.88% | 4 · 50% up · med +0.32% · 25% net+ · med net -1.08% |
+| Flags while Bitcoin Building bearish (3) | 3 · 33% up · med -1.35% · 0% net+ · med net -2.75% | 3 · 33% up · med -1.19% · 33% net+ · med net -2.59% | 3 · 33% up · med -0.70% · 33% net+ · med net -2.10% |
 
 | Coin | Flags | 5 min | 15 min |
 |---|---|---|---|
 | ETH-USD | 1 | 1 · 0% up · med -0.78% · 0% net+ · med net -2.18% | 1 · 100% up · med +0.06% · 0% net+ · med net -1.34% |
 | FIGHT-USD | 7 | 7 · 57% up · med +0.18% · 0% net+ · med net -1.21% | 7 · 43% up · med -0.17% · 14% net+ · med net -1.57% |
-| RITUAL-USD | 39 | 39 · 23% up · med -1.19% · 10% net+ · med net -2.59% | 39 · 21% up · med -1.33% · 5% net+ · med net -2.73% |
+| RITUAL-USD | 38 | 38 · 21% up · med -1.23% · 11% net+ · med net -2.63% | 38 · 18% up · med -1.35% · 5% net+ · med net -2.75% |
 | VVV-USD | 1 | 1 · 0% up · med -0.76% · 0% net+ · med net -2.16% | 1 · 0% up · med -1.10% · 0% net+ · med net -2.50% |
 
 ## Paper trader (pretend money, fees included)
@@ -78,7 +78,7 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 16 | 25% | 66% | -30.45 | -1.90 | -2.72 | 4 | 3 | 9 | 0 |
 | conf-b | 15 | 27% | 66% | -27.79 | -1.85 | -2.77 | 4 | 3 | 8 | 0 |
 | conf-bb | 13 | 31% | 65% | -20.20 | -1.55 | -2.41 | 4 | 2 | 7 | 0 |
-| early | 19 | 11% | 64% | -43.95 | -2.31 | -2.03 | 2 | 4 | 13 | 0 |
+| early | 18 | 11% | 64% | -42.09 | -2.34 | -2.24 | 2 | 4 | 12 | 0 |
 | early-b | 12 | 17% | 66% | -27.58 | -2.30 | -2.75 | 2 | 3 | 7 | 0 |
 | early-bb | 12 | 17% | 66% | -27.02 | -2.25 | -2.75 | 2 | 3 | 7 | 0 |
 
