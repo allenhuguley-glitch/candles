@@ -5756,3 +5756,6 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2026-12-19T00:35:49Z,RITUAL-USD,conf,conf,conf,entered,,0.03699,0.55,0.69,2026-12-19T00:35:51Z,0.0368,0.03669,0.0368,0.300,2.0,-0.514,RITUAL-USD|2026-12-19T00:35:51Z,r1
 2026-12-19T00:35:49Z,RITUAL-USD,conf,conf-b,conf,entered,,0.03699,0.55,0.69,2026-12-19T00:35:51Z,0.0368,0.03669,0.0368,0.300,2.0,-0.514,RITUAL-USD|2026-12-19T00:35:51Z,r1
 2026-12-19T00:35:49Z,RITUAL-USD,conf,conf-bb,conf,entered,,0.03699,0.55,0.69,2026-12-19T00:35:51Z,0.0368,0.03669,0.0368,0.300,2.0,-0.514,RITUAL-USD|2026-12-19T00:35:51Z,r1
+2026-12-19T00:38:52Z,RITUAL-USD,conf,conf,conf,blocked,already_open,0.037,0.20,0.23,,,,,,,,,r1
+2026-12-19T00:38:52Z,RITUAL-USD,conf,conf-b,conf,blocked,already_open,0.037,0.20,0.23,,,,,,,,,r1
+2026-12-19T00:38:52Z,RITUAL-USD,conf,conf-bb,conf,blocked,already_open,0.037,0.20,0.23,,,,,,,,,r1
