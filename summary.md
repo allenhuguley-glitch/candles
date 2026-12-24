@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-24T14:38:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-24T14:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -92,7 +92,7 @@ Won = share of trades that ended ahead after fees. Needs to break even = the win
 | early | 540 (540) | -0.83% | 509 (509) | -1.81% | no_cash 455, already_open 54 |
 | early-b | 500 (500) | -1.38% | 550 (550) | -1.21% | building_bearish 373, no_cash 113, already_open 63, building_unknown 1 |
 | conf | 578 (578) | -0.99% | 118 (118) | -0.77% | no_cash 60, already_open 58 |
-| conf-b | 507 (507) | -1.17% | 192 (192) | -0.51% | building_bearish 137, already_open 54, no_cash 1 |
-| conf-bb | 436 (436) | -1.09% | 263 (263) | -0.87% | building_bearish 137, btc_bearish 81, already_open 45 |
+| conf-b | 507 (507) | -1.17% | 193 (192) | -0.51% | building_bearish 138, already_open 54, no_cash 1 |
+| conf-bb | 436 (436) | -1.09% | 264 (263) | -0.87% | building_bearish 138, btc_bearish 81, already_open 45 |
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).
