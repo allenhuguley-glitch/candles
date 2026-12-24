@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-23T23:53:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-24T00:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -67,9 +67,6 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | early-b | 485 | 23% | 70% | -1176.25 | -2.43 | -3.31 | 111 | 217 | 154 | 3 |
 | early-bb | 498 | 25% | 69% | -1144.17 | -2.30 | -3.17 | 122 | 209 | 164 | 3 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 1 | 0% | 100% | -3.15 | -3.15 | -3.15 | 0 | 0 | 1 | 0 |
-| conf-b | 1 | 0% | 100% | -3.15 | -3.15 | -3.15 | 0 | 0 | 1 | 0 |
-| conf-bb | 1 | 0% | 100% | -3.15 | -3.15 | -3.15 | 0 | 0 | 1 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
