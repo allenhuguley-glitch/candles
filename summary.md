@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-25T06:08:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-25T06:23:08Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -73,12 +73,12 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | early-b | 503 | 22% | 69% | -1224.37 | -2.43 | -3.27 | 112 | 222 | 166 | 3 |
 | early-bb | 515 | 24% | 69% | -1191.10 | -2.31 | -3.16 | 123 | 214 | 175 | 3 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 23 | 0% | 100% | -61.13 | -2.66 | -2.61 | 0 | 6 | 16 | 1 |
-| conf-b | 19 | 0% | 100% | -51.83 | -2.73 | -2.77 | 0 | 6 | 12 | 1 |
-| conf-bb | 16 | 0% | 100% | -44.84 | -2.80 | -2.72 | 0 | 6 | 9 | 1 |
-| early | 18 | 0% | 100% | -50.40 | -2.80 | -2.80 | 0 | 5 | 13 | 0 |
-| early-b | 13 | 0% | 100% | -36.50 | -2.81 | -2.77 | 0 | 4 | 9 | 0 |
-| early-bb | 12 | 0% | 100% | -35.32 | -2.94 | -2.85 | 0 | 4 | 8 | 0 |
+| conf | 22 | 0% | 100% | -59.80 | -2.72 | -2.69 | 0 | 6 | 15 | 1 |
+| conf-b | 18 | 0% | 100% | -50.50 | -2.81 | -2.80 | 0 | 6 | 11 | 1 |
+| conf-bb | 15 | 0% | 100% | -43.51 | -2.90 | -2.84 | 0 | 6 | 8 | 1 |
+| early | 17 | 0% | 100% | -48.10 | -2.83 | -2.84 | 0 | 5 | 12 | 0 |
+| early-b | 12 | 0% | 100% | -34.21 | -2.85 | -2.80 | 0 | 4 | 8 | 0 |
+| early-bb | 11 | 0% | 100% | -33.02 | -3.00 | -2.86 | 0 | 4 | 7 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
