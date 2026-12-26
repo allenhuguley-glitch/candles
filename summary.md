@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-26T01:42:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-26T01:57:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -74,9 +74,9 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf | 2 | 0% | 100% | -4.48 | -2.24 | -2.24 | 0 | 0 | 2 | 0 |
 | conf-b | 2 | 0% | 100% | -4.48 | -2.24 | -2.24 | 0 | 0 | 2 | 0 |
 | conf-bb | 2 | 0% | 100% | -4.48 | -2.24 | -2.24 | 0 | 0 | 2 | 0 |
-| early | 3 | 0% | 100% | -7.49 | -2.50 | -2.31 | 0 | 0 | 3 | 0 |
-| early-b | 3 | 0% | 100% | -7.49 | -2.50 | -2.31 | 0 | 0 | 3 | 0 |
-| early-bb | 2 | 0% | 100% | -5.18 | -2.59 | -2.59 | 0 | 0 | 2 | 0 |
+| early | 2 | 0% | 100% | -4.62 | -2.31 | -2.31 | 0 | 0 | 2 | 0 |
+| early-b | 2 | 0% | 100% | -4.62 | -2.31 | -2.31 | 0 | 0 | 2 | 0 |
+| early-bb | 1 | 0% | 100% | -2.31 | -2.31 | -2.31 | 0 | 0 | 1 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
