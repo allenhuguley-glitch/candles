@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-26T17:57:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-26T18:12:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -41,18 +41,10 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 
 ## Flags: Last 24 hours
 
-1 flags logged.
+0 flags logged.
 
 | Group | After 1 min | After 5 min | After 15 min |
 |---|---|---|---|
-| All flags (1) | 1 · 0% up · med -0.68% · 0% net+ · med net -2.08% | 1 · 0% up · med -0.75% · 0% net+ · med net -2.15% | 1 · 0% up · med -0.10% · 0% net+ · med net -1.50% |
-| Confirmed (1) | 1 · 0% up · med -0.68% · 0% net+ · med net -2.08% | 1 · 0% up · med -0.75% · 0% net+ · med net -2.15% | 1 · 0% up · med -0.10% · 0% net+ · med net -1.50% |
-| Confirmed, Building not bearish (1) | 1 · 0% up · med -0.68% · 0% net+ · med net -2.08% | 1 · 0% up · med -0.75% · 0% net+ · med net -2.15% | 1 · 0% up · med -0.10% · 0% net+ · med net -1.50% |
-| Flags while Bitcoin Building not bearish (1) | 1 · 0% up · med -0.68% · 0% net+ · med net -2.08% | 1 · 0% up · med -0.75% · 0% net+ · med net -2.15% | 1 · 0% up · med -0.10% · 0% net+ · med net -1.50% |
-
-| Coin | Flags | 5 min | 15 min |
-|---|---|---|---|
-| RITUAL-USD | 1 | 1 · 0% up · med -0.75% · 0% net+ · med net -2.15% | 1 · 0% up · med -0.10% · 0% net+ · med net -1.50% |
 
 ## Paper trader (pretend money, fees included)
 
@@ -67,9 +59,6 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | early-b | 505 | 22% | 69% | -1228.99 | -2.43 | -3.23 | 112 | 222 | 168 | 3 |
 | early-bb | 516 | 24% | 69% | -1193.41 | -2.31 | -3.14 | 123 | 214 | 176 | 3 |
 | **Last 24 hours** | | | | | | | | | | |
-| conf | 1 | 0% | 100% | -2.17 | -2.17 | -2.17 | 0 | 0 | 1 | 0 |
-| conf-b | 1 | 0% | 100% | -2.17 | -2.17 | -2.17 | 0 | 0 | 1 | 0 |
-| conf-bb | 1 | 0% | 100% | -2.17 | -2.17 | -2.17 | 0 | 0 | 1 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
