@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-28T12:12:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-28T12:27:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -63,25 +63,26 @@ Each cell: flags with an outcome · share that were higher · median move · sha
 | conf-b | 521 | 22% | 68% | -1157.88 | -2.22 | -2.87 | 113 | 186 | 215 | 7 |
 | conf-bb | 450 | 23% | 67% | -963.33 | -2.14 | -2.83 | 103 | 158 | 182 | 7 |
 | control | 853 | 7% | 61% | -1808.45 | -2.12 | -2.14 | 54 | 74 | 678 | 47 |
-| early | 549 | 18% | 69% | -1396.15 | -2.54 | -3.07 | 99 | 230 | 216 | 4 |
+| early | 550 | 18% | 69% | -1398.38 | -2.54 | -3.07 | 99 | 230 | 217 | 4 |
 | early-b | 505 | 22% | 69% | -1228.99 | -2.43 | -3.23 | 112 | 222 | 168 | 3 |
 | early-bb | 516 | 24% | 69% | -1193.41 | -2.31 | -3.14 | 123 | 214 | 176 | 3 |
 | **Last 24 hours** | | | | | | | | | | |
 | conf | 1 | 0% | 100% | -1.95 | -1.95 | -1.95 | 0 | 0 | 1 | 0 |
 | conf-b | 1 | 0% | 100% | -1.95 | -1.95 | -1.95 | 0 | 0 | 1 | 0 |
 | conf-bb | 1 | 0% | 100% | -1.95 | -1.95 | -1.95 | 0 | 0 | 1 | 0 |
+| early | 1 | 0% | 100% | -2.23 | -2.23 | -2.23 | 0 | 0 | 1 | 0 |
 
 Won = share of trades that ended ahead after fees. Needs to break even = the win share a lane must reach to come out level, from its own average win and average loss (average loss / (average win + average loss)). A lane is losing money whenever Won is below Needs.
 
-3989 lane rows are 2088 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
+3990 lane rows are 2089 distinct trades: lanes that bought the same coin at the same moment share one trade, so count trades, not rows.
 
 ## What each lane blocked vs bought (change after 15 min, before fees)
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 517 (517) | -1.39% | 537 (537) | -1.13% | building_bearish 376, btc_bearish 109, already_open 51, building_unknown 1 |
-| early | 549 (549) | -0.82% | 509 (509) | -1.81% | no_cash 455, already_open 54 |
-| early-b | 506 (506) | -1.38% | 553 (553) | -1.21% | building_bearish 376, no_cash 113, already_open 63, building_unknown 1 |
+| early-bb | 517 (517) | -1.39% | 538 (537) | -1.13% | building_bearish 377, btc_bearish 109, already_open 51, building_unknown 1 |
+| early | 550 (549) | -0.82% | 509 (509) | -1.81% | no_cash 455, already_open 54 |
+| early-b | 506 (506) | -1.38% | 554 (553) | -1.21% | building_bearish 377, no_cash 113, already_open 63, building_unknown 1 |
 | conf | 592 (592) | -0.96% | 118 (118) | -0.77% | no_cash 60, already_open 58 |
 | conf-b | 518 (518) | -1.14% | 196 (196) | -0.41% | building_bearish 141, already_open 54, no_cash 1 |
 | conf-bb | 447 (447) | -1.06% | 267 (267) | -0.84% | building_bearish 141, btc_bearish 81, already_open 45 |
