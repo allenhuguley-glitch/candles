@@ -1,6 +1,6 @@
 # Coin Candles log summary
 
-Updated 2026-12-29T22:12:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
+Updated 2026-12-29T22:27:50Z (UTC). Fee assumed for a flag trade: buy as taker + sell as maker = 1.40%.
 Each cell: flags with an outcome · share that were higher · median move · share still ahead after fees · median move after fees.
 
 ## Flags: All time
@@ -87,11 +87,11 @@ Won = share of trades that ended ahead after fees. Needs to break even = the win
 
 | Lane | Bought (with outcome) | Median 15 min | Blocked (with outcome) | Median 15 min | Top reasons blocked |
 |---|---|---|---|---|---|
-| early-bb | 518 (518) | -1.39% | 542 (542) | -1.15% | building_bearish 381, btc_bearish 109, already_open 51, building_unknown 1 |
-| early | 554 (554) | -0.82% | 509 (509) | -1.81% | no_cash 455, already_open 54 |
-| early-b | 507 (507) | -1.38% | 558 (558) | -1.20% | building_bearish 381, no_cash 113, already_open 63, building_unknown 1 |
-| conf | 598 (598) | -0.97% | 118 (118) | -0.77% | no_cash 60, already_open 58 |
-| conf-b | 521 (521) | -1.15% | 200 (200) | -0.48% | building_bearish 145, already_open 54, no_cash 1 |
-| conf-bb | 450 (450) | -1.06% | 271 (271) | -0.86% | building_bearish 145, btc_bearish 81, already_open 45 |
+| early-bb | 519 (518) | -1.39% | 542 (542) | -1.15% | building_bearish 381, btc_bearish 109, already_open 51, building_unknown 1 |
+| early | 555 (554) | -0.82% | 509 (509) | -1.81% | no_cash 455, already_open 54 |
+| early-b | 508 (507) | -1.38% | 558 (558) | -1.20% | building_bearish 381, no_cash 113, already_open 63, building_unknown 1 |
+| conf | 599 (598) | -0.97% | 118 (118) | -0.77% | no_cash 60, already_open 58 |
+| conf-b | 522 (521) | -1.15% | 200 (200) | -0.48% | building_bearish 145, already_open 54, no_cash 1 |
+| conf-bb | 451 (450) | -1.06% | 271 (271) | -0.86% | building_bearish 145, btc_bearish 81, already_open 45 |
 
 Lanes: early / conf buy on that flag; -b adds "Building not bearish"; -bb adds "Bitcoin Building not bearish" too; control buys on a timer with no signal (what luck alone earns).
