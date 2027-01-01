@@ -6677,3 +6677,6 @@ time_utc,prod,flag,lane,group,result,reason,flag_price,building,btc_building,ent
 2027-01-01T00:08:22Z,RITUAL-USD,early,early-b,early,blocked,building_bearish,0.02806,-0.38,-0.22,,,,,,,,,r1
 2027-01-01T00:08:22Z,RITUAL-USD,early,early-bb,early,blocked,building_bearish,0.02806,-0.38,-0.22,,,,,,,,,r1
 2027-01-01T00:08:22Z,RITUAL-USD,early,early,early,entered,,0.02806,-0.38,-0.22,2027-01-01T00:08:26Z,0.02777,0.02767,0.02777,0.361,4.1,-1.033,RITUAL-USD|2027-01-01T00:08:26Z,r1
+2027-01-01T00:25:53Z,RITUAL-USD,early,early,early,entered,,0.02948,0.04,-0.06,2027-01-01T00:25:56Z,0.02929,0.0292,0.02929,0.308,3.4,-0.645,RITUAL-USD|2027-01-01T00:25:56Z,r1
+2027-01-01T00:25:53Z,RITUAL-USD,early,early-b,early,entered,,0.02948,0.04,-0.06,2027-01-01T00:25:56Z,0.02929,0.0292,0.02929,0.308,3.4,-0.645,RITUAL-USD|2027-01-01T00:25:56Z,r1
+2027-01-01T00:25:53Z,RITUAL-USD,early,early-bb,early,entered,,0.02948,0.04,-0.06,2027-01-01T00:25:56Z,0.02929,0.0292,0.02929,0.308,3.4,-0.645,RITUAL-USD|2027-01-01T00:25:56Z,r1
